@@ -1,0 +1,22 @@
+{
+  ".": {
+    "values": [
+      "CanvasRendererPlugin",
+      "GwenRendererCanvasError",
+      "RendererCanvasErrorCodes"
+    ],
+    "types": [
+      "CanvasRendererOptions",
+      "CanvasRendererService",
+      "RendererCanvasErrorCode"
+    ]
+  },
+  "./module": {
+    "values": [
+      "default"
+    ],
+    "types": [
+      "CanvasRendererOptions"
+    ]
+  }
+}

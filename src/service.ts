@@ -1,0 +1,61 @@
+import { UnknownLayerError } from "@gwenjs/renderer-core";
+import { RENDERER_CONTRACT_VERSION } from "@gwenjs/schema";
+import { GwenRendererCanvasError, RendererCanvasErrorCodes } from "./errors.js";
+import type { CanvasRendererService } from "./types.js";
+
+/** Build the service of one engine. All its state is in this closure. */
+export function createCanvasService(order: number): CanvasRendererService {
+  /** The canvas is in the page while this is set. */
+  let context: CanvasRenderingContext2D | undefined;
+
+  return {
+    name: "renderer:canvas",
+    contractVersion: RENDERER_CONTRACT_VERSION,
+    kind: "surface",
+    layers: { world: { order, coordinate: "world" } },
+    mount(container) {
+      const canvas = container.ownerDocument.createElement("canvas");
+      const found = canvas.getContext("2d");
+      if (found === null) {
+        throw new GwenRendererCanvasError(
+          RendererCanvasErrorCodes.CONTEXT_UNAVAILABLE,
+          "The browser gives no 2D context, so the game cannot be drawn.",
+          "CanvasRendererPlugin",
+        );
+      }
+      // The `inset: 0` of the host does not stretch a canvas.
+      canvas.style.cssText = "width: 100%; height: 100%";
+      container.appendChild(canvas);
+      context = found;
+    },
+    unmount() {
+      context?.canvas.remove();
+      context = undefined;
+    },
+    // The host says the size again after each `mount`.
+    resize(cssWidth, cssHeight, density) {
+      if (context === undefined) return;
+      const { canvas } = context;
+      // One pixel of the canvas for each pixel of the screen.
+      const [width, height] = [Math.round(cssWidth * density), Math.round(cssHeight * density)];
+      // A write erases the picture, and the host says a size again after the frame is drawn.
+      if (canvas.width === width && canvas.height === height) return;
+      canvas.width = width;
+      canvas.height = height;
+    },
+    getLayerElement(name) {
+      if (name !== "world") throw new UnknownLayerError(name, "renderer:canvas");
+      if (context === undefined) {
+        throw new GwenRendererCanvasError(
+          RendererCanvasErrorCodes.NOT_MOUNTED,
+          "The canvas is not in the page: the renderer is not mounted.",
+          "CanvasRendererService.getLayerElement",
+        );
+      }
+      return context.canvas;
+    },
+    renderViews() {
+      context?.clearRect(0, 0, context.canvas.width, context.canvas.height);
+    },
+  };
+}

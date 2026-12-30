@@ -1,0 +1,20 @@
+# Erreurs
+
+Une erreur du paquet est une `GwenRendererCanvasError`. Son `code` commence par `RENDERER_CANVAS:`, et `docsUrl` est l'adresse de son paragraphe ici. Les codes sont dans `RendererCanvasErrorCodes`.
+
+### RENDERER_CANVAS:CONTEXT_UNAVAILABLE {#renderer-canvas-context-unavailable}
+
+Le navigateur ne donne pas de contexte 2D : le jeu ne peut pas être dessiné. L'erreur est sur `engine.errors` : le moteur continue, sans canvas.
+
+Utilisez un navigateur qui dessine en 2D sur un canvas, et fermez les pages qui ont beaucoup de canvas.
+
+### RENDERER_CANVAS:NOT_MOUNTED {#renderer-canvas-not-mounted}
+
+`getLayerElement` du service `renderer:canvas` a été appelé alors que le canvas n'est pas dans la page : avant le démarrage du moteur, après sa fin, après le retrait du plugin, ou après un montage qui a échoué.
+
+Lisez le canvas pendant que le moteur tourne avec le plugin. Si c'est le cas, le montage a échoué : regardez `engine.errors`.
+
+## Autres erreurs possibles
+
+- `APP:CONFIG_INVALID` au build, `CORE:PLUGIN_OPTIONS_INVALID` avec `engine.use()` : `order` n'est pas un nombre entier de 32 bits.
+- `RENDERER:LAYER_ORDER_CONFLICT` : un autre moteur de rendu a le même `order`.
