@@ -17,4 +17,5 @@ export const Level = defineScene("level", () => {
   emptied.set("");
   useHudText("lives", "top-left").set("LIVES 3\n<b>x</b>");
   useHudText("time", "top-right").set("TIME 99");
+  useHudText("lap", "top-right").set("2/3");
 });
