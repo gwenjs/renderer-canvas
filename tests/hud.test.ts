@@ -157,6 +157,14 @@ describe("useHudText", () => {
     expect(layerOf(container)).toBeNull();
   });
 
+  it("a renderer that left its host puts no new layer in the page", async () => {
+    const { engine, container, spawn, frame } = await openGame();
+    await frame();
+    engine.inject("layerManager").unregister("renderer:canvas");
+    spawn("score", "top-left", "1");
+    expect(layerOf(container)).toBeNull();
+  });
+
   it("called with no owner, throws under its own name and puts nothing in the page", async () => {
     const { engine, container, frame } = await openGame();
     await frame();
