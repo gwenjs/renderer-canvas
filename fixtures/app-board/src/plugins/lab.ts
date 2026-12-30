@@ -35,6 +35,10 @@ export interface BoardLab {
   deep(): void;
   /** Splits the screen in columns of one width: `main`, then `right` and the others. */
   split(columns?: number): void;
+  /** Cuts the screen in two at this part of its width, or of its height: `main`, then `right`. */
+  cut(at: number, down?: boolean): void;
+  /** Gives each viewport a camera at (0, 0): the pixels and the middle of a viewport with no camera. */
+  film(): void;
   push(scene: "menu" | "cave"): Promise<{ readonly ok: boolean }>;
   back(): Promise<{ readonly ok: boolean }>;
   /** Where gwen put the last actor with a speed, for the last picture: between its two last steps. */
@@ -79,6 +83,25 @@ export default definePlugin(() => ({
       ["main", "right", "third"].slice(0, columns).forEach((id, i) => {
         viewports.set(id, { x: i / columns, y: 0, width: 1 / columns, height: 1 });
       });
+    };
+    lab.cut = (at, down = false) => {
+      const viewports = engine.inject("viewportManager");
+      const cuts = { main: [0, at], right: [at, 1 - at] } as const;
+      for (const [id, [from, size]] of Object.entries(cuts)) {
+        const across = { x: from, y: 0, width: size, height: 1 };
+        viewports.set(id, down ? { x: 0, y: from, width: 1, height: size } : across);
+      }
+    };
+    lab.film = () => {
+      for (const id of engine.inject("viewportManager").getAll().keys()) {
+        cameras.set(id, {
+          worldTransform: { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 } },
+          projection: { type: "orthographic", zoom: 1, near: -1000, far: 1000 },
+          viewportId: id,
+          active: true,
+          priority: 0,
+        });
+      }
     };
     window.boardLab = lab;
   },

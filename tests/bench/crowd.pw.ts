@@ -153,8 +153,8 @@ test("a frame of 1,000 moving pictures takes less time than on renderer-html", a
 });
 
 /** What the page allocates in a frame, in bytes. It counts what is freed at once too. */
-async function frameBytes(page: Page, count: number): Promise<number> {
-  await page.goto(`http://127.0.0.1:${WAYS.canvas}/?count=${count}&still`);
+async function frameBytes(page: Page, count: number, views = 1): Promise<number> {
+  await page.goto(`http://127.0.0.1:${WAYS.canvas}/?count=${count}&still&views=${views}`);
   // The browser compiles the loop once it is warm: a loop that is not compiled allocates.
   await frames(page, 1200);
   await expectAlone(page, "canvas");
@@ -162,6 +162,7 @@ async function frameBytes(page: Page, count: number): Promise<number> {
   const part = await covered(page);
   if (count === 0) expect(part).toBe(0);
   else expect(part).toBeGreaterThan(0.5);
+  expect(await page.locator("body").getAttribute("data-views")).toBe(`${views}`);
   const session = await page.context().newCDPSession(page);
   await session.send("HeapProfiler.startSampling", {
     samplingInterval: 512,
@@ -180,4 +181,11 @@ test("the draw loop allocates nothing for a picture", async ({ page }) => {
   process.stdout.write(`FRAME_BYTES ${JSON.stringify({ none, all })}\n`);
   // One number in the heap is 12 bytes or more, for each picture and each frame.
   expect((all - none) / COUNT).toBeLessThan(1);
+});
+
+test("the draw loop makes no rectangle for a viewport with no camera", async ({ page }) => {
+  const [one, many] = [await frameBytes(page, 0), await frameBytes(page, 0, 41)];
+  process.stdout.write(`VIEWPORT_BYTES ${JSON.stringify({ one, many })}\n`);
+  // Each viewport costs 49 to 55 bytes. With a rectangle for each one too: 128 or more.
+  expect((many - one) / 40).toBeLessThan(90);
 });
