@@ -6,6 +6,7 @@ import type {
   TransformRef2D,
   TransformSample2D,
 } from "@gwenjs/schema";
+import { createCuts, type Cuts } from "./cuts.js";
 
 export type LookSource = Pick<GwenEngineBase, "inject">;
 
@@ -20,12 +21,15 @@ export interface Drawing {
   opacity: number;
   /** Draws around (0, 0), the place of the actor. */
   paint(context: CanvasRenderingContext2D): void;
+  /** `paint` threw. */
+  fail(error: unknown): void;
   /** Gives back what the look holds. */
   end(): void;
 }
 
 export interface Looks {
   readonly poses: TransformReader2D;
+  readonly cuts: Cuts;
   nextRank(): number;
   add(drawing: Drawing): void;
   drop(drawing: Drawing): void;
@@ -78,7 +82,12 @@ export function createLooks(service: object, engine: LookSource): Looks {
       if (!Number.isFinite(ma + mb + mc + md + me + mf)) continue;
       context.setTransform(ma, mb, mc, md, me, mf);
       context.globalAlpha = drawing.opacity;
-      drawing.paint(context);
+      // One picture that the browser refuses does not stop the others, and `drawIn` ends as it must.
+      try {
+        drawing.paint(context);
+      } catch (error) {
+        drawing.fail(error);
+      }
     }
   };
 
@@ -111,6 +120,7 @@ export function createLooks(service: object, engine: LookSource): Looks {
 
   const looks: Looks = {
     poses,
+    cuts: createCuts(),
     nextRank: () => ranks++,
     add(drawing) {
       drawings.push(drawing);

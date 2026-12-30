@@ -8,6 +8,10 @@ The browser gives no 2D context, so the game cannot be drawn. The error is on `e
 
 Run in a browser that draws in 2D on a canvas, and close the pages that hold many canvases.
 
+### RENDERER_CANVAS:LOOK_NOT_DRAWN {#renderer-canvas-look-not-drawn}
+
+The browser refuses to draw a look: its file is broken since it was loaded, or a part of it is too big for a canvas. The error is on `engine.errors`, once for a look, with its `cause`. The other looks are drawn. A `set` tries again: give the look another picture, or a smaller part.
+
 ### RENDERER_CANVAS:NOT_MOUNTED {#renderer-canvas-not-mounted}
 
 `getLayerElement` of the service `renderer:canvas` was called while the canvas is not in the page: before the start of the engine, after its end, after the plugin was removed, or after a mount that failed.
@@ -23,4 +27,5 @@ Run `npm ls @gwenjs/renderer-canvas` (or `pnpm why`, `yarn why`), and give the s
 ## Other errors that you can meet
 
 - `APP:CONFIG_INVALID` at the build, `CORE:PLUGIN_OPTIONS_INVALID` from `engine.use()`: `order` is not a whole number of 32 bits.
+- `RENDERER:IMAGE_LOAD_FAILED`: a file is not there. It comes on `engine.errors`, once for a request, and `preloadImage` rejects with it.
 - `RENDERER:LAYER_ORDER_CONFLICT`: another renderer has the same `order`.
