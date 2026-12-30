@@ -2,10 +2,11 @@
 /** Where `useBox` can be called, what it refuses, and two engines. `tests/e2e` reads the pixels. */
 import { defineActor, defineActorPool, useActor, useActorPool } from "#gwen/actor";
 import { hotReplaceActor } from "@gwenjs/core/testing";
+import { forgetPicture } from "@gwenjs/renderer-core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CanvasRendererPlugin } from "../src/plugin.js";
-import { useBox } from "../src/visual.js";
-import type { BoxLook, HexColor } from "../src/visual.js";
+import { useBox, useImage } from "../src/visual.js";
+import type { BoxLook, HexColor, ImageLook } from "../src/visual.js";
 import { closeHosts, giveContexts, openHost } from "./support/host.js";
 
 let context: ReturnType<typeof giveContexts>;
@@ -15,6 +16,7 @@ beforeEach(() => {
 afterEach(async () => {
   await closeHosts();
   context.takeBack();
+  vi.restoreAllMocks();
 });
 
 const LOOK = { w: 10, h: 10, color: "#fff" } as const;
@@ -79,6 +81,22 @@ it("a colour that is not #rgb or #rrggbb throws at the call and at set, and set 
   expect(() => boxes[0]?.set({ w: 5, color: DIGITS })).toThrow(refused);
   await frame();
   expect(context.rects).toEqual([[-5, -5, 10, 10]]);
+});
+
+it("a tint that is not #rgb or #rrggbb throws at the call and at set", async () => {
+  const { engine } = await openGame();
+  const image = { kind: "image", key: "hero", url: "/hero.png" } as const;
+  const heroes: ReturnType<typeof useImage>[] = [];
+  const Hero = defineActor("VisualTint", (look: { tint?: HexColor }) => {
+    heroes.push(useImage({ image, ...look }));
+  });
+  await engine.use(Hero.plugin);
+  const spawn = (look: { tint?: HexColor }) => engine.run(() => useActor(Hero).spawn(look));
+  const refused = expect.objectContaining({ code: "RENDERER:COLOR_INVALID" });
+  expect(() => spawn({ tint: DIGITS })).toThrow(refused);
+  spawn({});
+  expect(heroes).toHaveLength(1);
+  expect(() => heroes[0]?.set({ tint: DIGITS })).toThrow(refused);
 });
 
 it("the box keeps its own anchor: a change of the array of the game does not move it", async () => {
@@ -174,4 +192,98 @@ it("two engines: each one draws its own boxes, also after the end of the other",
   await one.close();
   await two.frame();
   expect(context.rects).toEqual([[-10, -5, 20, 10]]);
+});
+
+const HERO = { kind: "image", key: "hero", url: "/hero.png" } as const;
+
+/** A game with an actor that draws one picture. happy-dom decodes no file: this one is 20 by 10. */
+async function openGallery() {
+  vi.spyOn(HTMLImageElement.prototype, "decode").mockResolvedValue();
+  vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(20);
+  vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(10);
+  const game = await openGame();
+  const heroes: ReturnType<typeof useImage>[] = [];
+  const Hero = defineActor("VisualHero", (look: Partial<ImageLook>) => {
+    heroes.push(useImage({ image: HERO, ...look }));
+  });
+  await game.engine.use(Hero.plugin);
+  /** What `drawImage` was given in the next frame, for each picture. */
+  const drawn = async () => {
+    context.images.length = 0;
+    await game.frame();
+    return [...context.images];
+  };
+  /** Its picture is loaded when this resolves. */
+  const show = async (look: Partial<ImageLook>) => {
+    const count = (await drawn()).length;
+    const id = game.engine.run(() => useActor(Hero).spawn(look));
+    await vi.waitFor(async () => expect(await drawn()).toHaveLength(count + 1));
+    return id;
+  };
+  /** The canvases that were drawn: the tinted copies. */
+  const copies = async () =>
+    (await drawn()).map(([from]) => {
+      if (!(from instanceof HTMLCanvasElement)) throw new Error("not a copy");
+      return from;
+    });
+  return { ...game, heroes, drawn, show, copies };
+}
+
+it("the picture keeps its own part: a change of the array of the game does not move it", async () => {
+  const { heroes, drawn, show } = await openGallery();
+  const frame: [number, number, number, number] = [0, 0, 5, 5];
+  await show({ frame, pixelated: true });
+  frame[0] = 9;
+  heroes[0]?.set({ opacity: 0.5 });
+  expect((await drawn())[0]?.slice(1, 5)).toEqual([0, 0, 5, 5]);
+});
+
+it("a picture that the game forgot and loads again has its own tinted copy", async () => {
+  const { engine, show, copies } = await openGallery();
+  await show({ tint: "#f80" });
+  await show({ tint: "#f80" });
+  const [first, second] = await copies();
+  expect(first).toBe(second);
+  forgetPicture(engine, HERO);
+  await show({ tint: "#f80" });
+  expect((await copies())[2]).not.toBe(first);
+});
+
+it("a handler that ends the actor of a refused picture takes no look out of the frame", async () => {
+  const { engine, spawn, frame, show } = await openGallery();
+  const id = await show({});
+  for (const w of [2, 3, 4]) spawn({ ...LOOK, w });
+  engine.errors.on(() => engine.destroyEntity(id));
+  context.refuse = true;
+  context.rects.length = 0;
+  await frame();
+  expect(context.rects.map(([, , w]) => w)).toEqual([2, 3, 4]);
+  expect(engine.isAlive(id)).toBe(false);
+});
+
+it("a change that keeps the part and the tint keeps the copy", async () => {
+  const { heroes, show, copies } = await openGallery();
+  await show({ tint: "#f80" });
+  const [copy] = await copies();
+  heroes[0]?.set({ opacity: 0.5, flipX: true });
+  expect((await copies())[0]).toBe(copy);
+  expect(copy?.width).toBe(20);
+});
+
+it("two engines: each one has its own tinted copy, and the end of one frees its copy alone", async () => {
+  const open = async () => {
+    const game = await openGallery();
+    await game.show({ tint: "#f80" });
+    const [copy] = await game.copies();
+    if (copy === undefined) throw new Error("no tinted copy was drawn");
+    return { game, copy };
+  };
+  const [one, two] = [await open(), await open()];
+  expect(one.copy).not.toBe(two.copy);
+  expect([one.copy.width, two.copy.width]).toEqual([20, 20]);
+  await one.game.close();
+  expect([one.copy.width, two.copy.width]).toEqual([0, 20]);
+  expect(await two.game.copies()).toEqual([two.copy]);
+  await two.game.close();
+  expect(two.copy.width).toBe(0);
 });
