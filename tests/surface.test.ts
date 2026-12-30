@@ -1,16 +1,19 @@
 // @vitest-environment happy-dom
 import { runSurfaceConformance, runSurfacePluginConformance } from "@gwenjs/renderer-core/testing";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import type { RenderView } from "@gwenjs/schema";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CanvasRendererPlugin } from "../src/plugin.js";
 import { closeHosts, giveContexts, openHost } from "./support/host.js";
 
 let takeBack = (): void => {};
+let clips: number[][] = [];
 beforeEach(() => {
-  ({ takeBack } = giveContexts());
+  ({ takeBack, clips } = giveContexts());
 });
 afterEach(async () => {
   await closeHosts();
   takeBack();
+  vi.unstubAllGlobals();
 });
 
 it("follows the contract of a surface renderer", async () => {
@@ -65,6 +68,87 @@ it("a density that changes alone changes the pixels of the canvas, not its box",
       ["800px", "600px"],
     ],
   ]);
+});
+
+it("keeps the rounded size until the browser counts the pixels, then takes its count, until the plugin leaves", async () => {
+  /** The observers at work. happy-dom counts no pixel: the test does it. */
+  const counting = new Map<object, (width: number, height: number) => void>();
+  let asked = 0;
+  class Observer {
+    constructor(private readonly tell: (entries: readonly object[]) => void) {}
+    observe(): void {
+      asked += 1;
+      counting.set(this, (inlineSize, blockSize) =>
+        this.tell([{ devicePixelContentBoxSize: [{ inlineSize, blockSize }] }]),
+      );
+    }
+    unobserve(): void {
+      counting.delete(this);
+    }
+    disconnect(): void {
+      counting.delete(this);
+    }
+  }
+  vi.stubGlobal("ResizeObserver", Observer);
+  vi.stubGlobal("ResizeObserverEntry", { prototype: { devicePixelContentBoxSize: [] } });
+  const count = (width: number, height: number) =>
+    [...counting.values()].forEach((tell) => tell(width, height));
+  const { engine, container, frame, resize, close } = await openHost();
+  await engine.use(CanvasRendererPlugin());
+  await frame();
+  resize(386, 301, 1.25);
+  await frame();
+  const box = ["386px", "301px"];
+  // 482.5 by 376.25.
+  expect(sizesIn(container)).toEqual([[[483, 376], box]]);
+  expect(counting.size).toBe(1);
+  count(482, 377);
+  // The picture of this frame is drawn: the next one takes the count.
+  expect(sizesIn(container)).toEqual([[[483, 376], box]]);
+  await frame();
+  expect(sizesIn(container)).toEqual([[[482, 377], box]]);
+  expect(clips.at(-1)).toEqual([0, 0, 482, 377]);
+  // Once for each size of the game, not for each picture.
+  const before = asked;
+  await frame();
+  await frame();
+  expect(asked).toBe(before);
+  // Two cameras side by side, with the rectangles of gwen: whole pixels, of the rounded size.
+  const flat = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  const viewOf = (x: number, width: number): RenderView => ({
+    viewportId: "main",
+    eye: "none",
+    viewMatrix: flat,
+    projectionMatrix: flat,
+    pixelRect: { x, y: 0, width, height: 376 },
+  });
+  engine.inject("renderer:canvas").renderViews([viewOf(0, 242), viewOf(242, 241)], 1);
+  expect(clips.slice(-2)).toEqual([
+    [0, 0, 242, 377],
+    [242, 0, 240, 377],
+  ]);
+  // The page hides the canvas, or a tool imitates another density.
+  count(0, 0);
+  count(386, 301);
+  await frame();
+  expect(sizesIn(container)).toEqual([[[482, 377], box]]);
+  // gwen gives another size before the next picture: the count was for the one before. 482.5 by 377.5.
+  count(482, 376);
+  resize(386, 302, 1.25);
+  await frame();
+  const taller = ["386px", "302px"];
+  expect(sizesIn(container)).toEqual([[[483, 378], taller]]);
+  // Counted, then gone before the next picture.
+  count(482, 377);
+  await engine.unuse("@gwenjs/renderer-canvas");
+  expect(counting.size).toBe(0);
+  await engine.use(CanvasRendererPlugin());
+  await frame();
+  expect(sizesIn(container)).toEqual([[[483, 378], taller]]);
+  expect(counting.size).toBe(1);
+  count(482, 377);
+  await close();
+  expect(counting.size).toBe(0);
 });
 
 it("order is the place of the canvas among the layers, 0 by default", async () => {

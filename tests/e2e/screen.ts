@@ -29,11 +29,13 @@ function told(filter: number, left: number, up: number, corner: number): number 
 /**
  * A picture of the page, one value for each pixel of the screen: `0xrrggbb`. The file is read here:
  * to take a million numbers out of the page is ten times slower.
+ * `shot`: the file, when Playwright does not give one pixel for each pixel of the screen.
  */
 export async function picture(
   page: Page,
+  shot: Promise<Buffer> = page.screenshot({ scale: "device" }),
 ): Promise<{ readonly width: number; readonly height: number; readonly pixels: number[] }> {
-  const png = await page.screenshot({ scale: "device" });
+  const png = await shot;
   const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
   // 8 bits for each value, with or without the opacity, and the rows in their order.
   const size = { 2: 3, 6: 4 }[png.readUInt8(25)];
