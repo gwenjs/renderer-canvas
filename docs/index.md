@@ -2,7 +2,7 @@
 
 Draw a 2D game of [GWEN](https://github.com/gwenjs/gwen) on one canvas, with no other library.
 
-Work in progress: nothing is on npm yet, and the package draws boxes and pictures. The texts come next: [gwenjs/gwen#2056](https://github.com/gwenjs/gwen/issues/2056).
+Work in progress: nothing is on npm yet, and the measure of its speed is not made: [gwenjs/gwen#2056](https://github.com/gwenjs/gwen/issues/2056).
 
 ## Install the renderer
 
@@ -18,7 +18,7 @@ export default defineConfig({
 });
 ```
 
-`order` is the place of the canvas among the layers of the page: a whole number, 0 by default. A higher one is in front. Two renderers cannot have the same `order`.
+`order` is the place of the canvas among the layers of the page: a whole number, 0 by default, up to 2147483646. A higher one is in front. Two renderers cannot have the same `order`.
 
 ## Draw a box
 
@@ -50,6 +50,10 @@ export const Knight = defineActor("Knight", () => {
 ```
 
 Nothing is drawn before the file is there: `preloadImage` in `onPreload` waits for it. A `tint`, a `frame` that repeats and a `frame` with no `pixelated` each hold a copy of their part in memory. The looks with the same part and the same tint share it, and it is freed with the last of them.
+
+## Show a text
+
+`useHudText` of `#gwen/hud` fixes a score or a timer in a corner of the screen. Its rules are in [useHudText()](./api/hud.md).
 
 ## The canvas
 

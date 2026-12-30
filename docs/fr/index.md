@@ -2,7 +2,7 @@
 
 Dessine un jeu 2D de [GWEN](https://github.com/gwenjs/gwen) sur un canvas, sans autre bibliothèque.
 
-Travail en cours : rien n'est encore sur npm, et le paquet dessine des boîtes et des images. Les textes viennent ensuite : [gwenjs/gwen#2056](https://github.com/gwenjs/gwen/issues/2056).
+Travail en cours : rien n'est encore sur npm, et la mesure de sa vitesse n'est pas faite : [gwenjs/gwen#2056](https://github.com/gwenjs/gwen/issues/2056).
 
 ## Installer le moteur de rendu
 
@@ -18,7 +18,7 @@ export default defineConfig({
 });
 ```
 
-`order` est la place du canvas parmi les couches de la page : un nombre entier, 0 par défaut. Le plus grand est devant. Deux moteurs de rendu ne peuvent pas avoir le même `order`.
+`order` est la place du canvas parmi les couches de la page : un nombre entier, 0 par défaut, 2147483646 au plus. Le plus grand est devant. Deux moteurs de rendu ne peuvent pas avoir le même `order`.
 
 ## Dessiner une boîte
 
@@ -50,6 +50,10 @@ export const Knight = defineActor("Knight", () => {
 ```
 
 Rien n'est dessiné avant que le fichier soit là : `preloadImage` dans `onPreload` l'attend. Un `tint`, une `frame` qui se répète et une `frame` sans `pixelated` gardent chacun une copie de leur partie en mémoire. Les éléments qui ont la même partie et la même teinte la partagent, et elle est libérée avec le dernier.
+
+## Afficher un texte
+
+`useHudText` de `#gwen/hud` fixe un score ou un chronomètre dans un coin de l'écran. Ses règles sont dans [useHudText()](./api/hud.md).
 
 ## Le canvas
 

@@ -5,12 +5,12 @@ import type { CanvasRendererOptions } from "./types.js";
 export function validateOptions({
   order = 0,
 }: Readonly<CanvasRendererOptions>): readonly GwenConfigIssue[] {
-  // It is a `z-index`: the browser ignores 0.5, and changes a number over 32 bits.
-  if ((order | 0) === order) return [];
+  // It is a `z-index` of 32 bits, and the texts are one above. The browser ignores 0.5.
+  if ((order | 0) === order && order < 2 ** 31 - 1) return [];
   return [
     {
       path: "order",
-      expected: "a whole number from -2147483648 to 2147483647",
+      expected: "a whole number from -2147483648 to 2147483646",
       received: String(order),
       owner: "@gwenjs/renderer-canvas",
     },

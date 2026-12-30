@@ -20,12 +20,13 @@ Lisez le canvas pendant que le moteur tourne avec le plugin. Si c'est le cas, le
 
 ### RENDERER_CANVAS:TWO_COPIES {#renderer-canvas-two-copies}
 
-Le jeu a deux copies du paquet : le plugin vient de l'une, l'élément de l'autre. Il ne serait pas dessiné. Un test qui donne son propre service `renderer:canvas` reçoit aussi cette erreur.
+Le jeu a deux copies du paquet : le plugin vient de l'une, l'élément ou le texte de l'autre. Il ne s'afficherait pas. Un test qui donne son propre service `renderer:canvas` reçoit aussi cette erreur.
 
 Lancez `npm ls @gwenjs/renderer-canvas` (ou `pnpm why`, `yarn why`), et donnez la même version à tous ceux qui le demandent.
 
 ## Autres erreurs possibles
 
-- `APP:CONFIG_INVALID` au build, `CORE:PLUGIN_OPTIONS_INVALID` avec `engine.use()` : `order` n'est pas un nombre entier de 32 bits.
+- `CORE:OUTSIDE_CLEANUP_CONTEXT` : `useHudText` a été appelée hors de la factory d'un acteur, d'un système ou d'une scène.
+- `APP:CONFIG_INVALID` au build, `CORE:PLUGIN_OPTIONS_INVALID` avec `engine.use()` : `order` n'est pas un nombre entier de -2147483648 à 2147483646.
 - `RENDERER:IMAGE_LOAD_FAILED` : un fichier n'est pas là. Elle arrive sur `engine.errors`, une fois par demande, et `preloadImage` rejette avec elle.
 - `RENDERER:LAYER_ORDER_CONFLICT` : un autre moteur de rendu a le même `order`.

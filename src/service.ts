@@ -2,6 +2,7 @@ import { UnknownLayerError } from "@gwenjs/renderer-core";
 import { RENDERER_CONTRACT_VERSION } from "@gwenjs/schema";
 import { GwenRendererCanvasError, RendererCanvasErrorCodes } from "./errors.js";
 import { createLooks, type LookSource } from "./looks.js";
+import { createTexts } from "./texts.js";
 import type { CanvasRendererService } from "./types.js";
 
 /** Build the service of one engine. All its state is in this closure. */
@@ -28,12 +29,14 @@ export function createCanvasService(order: number, engine: LookSource): CanvasRe
       canvas.style.cssText = "width: 100%; height: 100%";
       container.appendChild(canvas);
       context = found;
+      texts.mount(container);
     },
     unmount() {
       context?.canvas.remove();
       context = undefined;
       // The host never mounts it again: it leaves, or the engine stops.
       looks.end();
+      texts.end();
     },
     // The host says the size again after each `mount`.
     resize(cssWidth, cssHeight, density) {
@@ -64,5 +67,6 @@ export function createCanvasService(order: number, engine: LookSource): CanvasRe
     },
   };
   const looks = createLooks(service, engine);
+  const texts = createTexts(service, order);
   return service;
 }
