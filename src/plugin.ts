@@ -13,9 +13,9 @@ export const CanvasRendererPlugin = definePlugin(
     let host: LayerHost | undefined;
     return {
       name: "@gwenjs/renderer-canvas",
-      requires: { services: ["layerManager"] },
+      requires: { services: ["layerManager", "screenService", "transform:2d", "viewportManager"] },
       setup(engine) {
-        const service = createCanvasService(order);
+        const service = createCanvasService(order, engine);
         engine.provide("renderer:canvas", service);
         host = engine.inject("layerManager");
         host.register(service);
