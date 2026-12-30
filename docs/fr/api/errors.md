@@ -18,7 +18,7 @@ Lisez le canvas pendant que le moteur tourne avec le plugin. Si c'est le cas, le
 
 Le jeu a deux copies du paquet : le plugin vient de l'une, l'élément de l'autre. Il ne serait pas dessiné.
 
-Lancez `pnpm why @gwenjs/renderer-canvas`, et donnez la même version à tous ceux qui le demandent.
+Lancez `npm ls @gwenjs/renderer-canvas` (ou `pnpm why`, `yarn why`), et donnez la même version à tous ceux qui le demandent.
 
 ## Autres erreurs possibles
 

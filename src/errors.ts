@@ -16,7 +16,7 @@ const HINTS: Record<RendererCanvasErrorCode, string> = {
   "RENDERER_CANVAS:NOT_MOUNTED":
     "Read it while the engine runs with the plugin. If it does, the mount failed: see engine.errors.",
   "RENDERER_CANVAS:TWO_COPIES":
-    "Keep one copy: run `pnpm why @gwenjs/renderer-canvas`, and give the same version to all.",
+    "Keep one copy: `npm ls @gwenjs/renderer-canvas` (or `pnpm why`, `yarn why`) shows who asks for it.",
 };
 
 /** Error of `@gwenjs/renderer-canvas`. Its `code` starts with `RENDERER_CANVAS:`. */
