@@ -70,6 +70,6 @@ Take this package for a game with many pictures that move. Keep `@gwenjs/rendere
 
 ## The canvas
 
-- The canvas fills the container of the game. It has one pixel for each pixel of the screen, so it is sharp on a dense screen, and it follows a resize. In a page that you write, give `html` and `body` a `height` of `100%` and a `margin` of `0`: with a margin, the canvas is scaled, and not sharp.
+- The canvas has the size of the container of the game. It has one pixel for each pixel of the screen, so it is sharp on a dense screen, and it follows a resize. To size or place the game, style its container: a style on `canvas` does not. A page that you write needs no `height` on `body`. If `body` has none but has a margin, as with no CSS at all, the page scrolls: write `body { margin: 0 }`. On a screen whose density is not a whole number, such as 1.25 or 1.5, a game that does not start at the edge of the window can be slightly blurred.
 - It is clear where nothing is drawn: the page behind it is seen. Give the page a `background` in CSS.
 - It leaves the page with the engine. What can go wrong is in [Errors](./api/errors.md).
