@@ -1,0 +1,64 @@
+# useBox(), useImage() and preloadImage()
+
+What an actor looks like: a box of one colour, or a picture. Import them from `#gwen/visual`, and call `useBox` and `useImage` in the factory of the actor. An actor can have several looks.
+
+```ts
+import { defineActor, useTransform } from "@gwenjs/core/actor";
+import { defineScene, onPreload } from "@gwenjs/core/scene";
+import { preloadImage, useBox, useImage } from "#gwen/visual";
+
+const sheet = { kind: "image", key: "hero", url: "/hero.png" } as const;
+
+export const Hero = defineActor("Hero", () => {
+  useTransform();
+  useBox({ w: 20, h: 6, color: "#000", round: true, opacity: 0.3 });
+  const body = useImage({ image: sheet, frame: [0, 0, 16, 24], h: 48, anchor: [0.5, 1], pixelated: true });
+  return { turn: (left: boolean) => body.set({ flipX: left }) };
+});
+
+export const Level = defineScene("Level", () => {
+  onPreload(() => preloadImage(sheet));
+});
+```
+
+Both return an object whose `set` changes the fields you give, and keeps the others. Here the shadow is at the feet: the point of the actor is the middle of the bottom of the picture.
+
+## The fields of both
+
+| Field | Default | Meaning |
+|---|---|---|
+| `w`, `h` | see below | The size in world units: one unit is one CSS pixel at zoom 1 |
+| `anchor` | `[0.5, 0.5]` | The point of the look put on the actor: `[0, 0]` is its top left corner, `[1, 1]` its bottom right one. It can be outside of the look |
+| `order` | `0` | A higher one is in front, and 0.5 goes between 0 and 1. For equal orders, the look made last is |
+| `opacity` | `1` | From 0 to 1 |
+| `visible` | `true` | `false` hides the look |
+
+## The fields of useBox()
+
+`w`, `h` and `color` are required. `color` is `#rgb` or `#rrggbb`. `round: true` draws the ellipse of the box.
+
+## The fields of useImage()
+
+Only `image` is required.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `image` | | The file, at its `url`. `key` is a name for the game: it changes nothing here |
+| `frame` | the file | `[x, y, w, h]`: the part to draw, in pixels of the file |
+| `repeat` | none | `[w, h]` in world units: fills the look with copies of this size, from its top left corner. A flip mirrors them all together |
+| `flipX`, `flipY` | `false` | Mirrors the picture. Its box does not move |
+| `tint` | none | `#rgb` or `#rrggbb`: multiplies the colours. `undefined` takes it off |
+| `pixelated` | `false` | Keeps hard pixels. A `set` of it does nothing |
+
+With no `w` and no `h`, the size is that of the `frame`, or of the file: one unit for one pixel. With one of them, the other keeps the ratio. With `repeat`, a size that you do not give is that of one copy. A `set` of `w`, `h`, `frame`, `repeat` or `image` computes again a size that you never gave. A size of 0 or less draws nothing.
+
+## Rules
+
+- A look follows its actor: its place, its rotation and its scale. An actor with no 2D transform is at (0, 0).
+- A look is hidden while its actor waits in its pool, while the game pauses it, and while its scene sleeps. Under a modal scene, it is still drawn. A look goes away with its actor.
+- Each viewport shows the game with its own camera. In a viewport with no camera, or with a perspective one, (0, 0) is the middle of the viewport.
+- Nothing is drawn before the file is there. `preloadImage` gives a promise that ends when it is, or that rejects with `RENDERER:IMAGE_LOAD_FAILED`.
+- Return it from `onPreload`, and the first frame of the scene has its pictures. If a file is not there, the scene does not open: the game stays on the current one, with `CORE:SCENE_PRELOAD_FAILED`. For the first scene, the game does not start. With no preload, the scene opens, that look is not drawn, and the error is on `engine.errors`.
+- A file of another origin needs the header `Access-Control-Allow-Origin`.
+- A `tint`, a `frame` that repeats and a `frame` with no `pixelated` each hold a copy of their part in memory. The looks with the same part and the same tint share it, and it is freed with the last of them.
+- In development, a colour that is not `#rgb` or `#rrggbb` throws `RENDERER:COLOR_INVALID`. Other errors are in [Errors](./errors.md).

@@ -49,7 +49,7 @@ export const Knight = defineActor("Knight", () => {
 });
 ```
 
-Nothing is drawn before the file is there: `preloadImage` in `onPreload` waits for it. A `tint`, a `frame` that repeats and a `frame` with no `pixelated` each hold a copy of their part in memory. The looks with the same part and the same tint share it, and it is freed with the last of them.
+Nothing is drawn before the file is there: `preloadImage` in `onPreload` waits for it. The other fields, and the memory that a `tint` takes, are in [useBox() and useImage()](./api/visual.md).
 
 ## Show a text
 
