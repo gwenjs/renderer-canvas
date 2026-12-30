@@ -22,10 +22,10 @@ export default defineConfig({
   ].map(({ fixture, port }) => ({
     command: `node scripts/e2e-game.mjs ${fixture} ${port}`,
     cwd: root,
-    url: `http://127.0.0.1:${Number.parseInt(`${port}`, 10)}/`,
+    // Not `url`: any program that answers there during the build would count as the game.
+    wait: { stdout: /The game is ready/ },
     timeout: 120_000,
     // A game is a copy in a temporary folder: let it take the folder away.
     gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
-    reuseExistingServer: false,
   })),
 });
