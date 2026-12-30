@@ -4,7 +4,7 @@ import { getCurrentScope } from "@gwenjs/kit";
 
 /**
  * Tells `show`, now and at each change, if what the factory makes is on the screen: not while its
- * scene sleeps or its actor waits in its pool, but well under a modal scene.
+ * scene sleeps, its actor waits in its pool or the game pauses it, but well under a modal scene.
  */
 export function followOwner(engine: GwenEngine, show: (shown: boolean) => void): void {
   const scope = getCurrentScope();
@@ -13,7 +13,11 @@ export function followOwner(engine: GwenEngine, show: (shown: boolean) => void):
   let parked = scope?.state === "dormant" || (isActor && isEntityDormant(engine, useEntityId()));
   const tell = (): void => show(!parked && scope?.state !== "asleep");
   tell();
-  scope?.onStateChange(tell);
+  scope?.onStateChange((state) => {
+    // The game pauses a system, or a scope, with no `onDisable`.
+    if (state === "active" || state === "dormant") parked = state === "dormant";
+    tell();
+  });
   if (!isActor) return;
   // Under a modal scene the state is `covered`, in the pool or not: only the pool tells.
   const park = (value: boolean) => (): void => {

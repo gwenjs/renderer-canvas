@@ -32,7 +32,6 @@ export const useHudText: HudEntry["useHudText"] = (name, corner) => {
   if (texts === undefined) throw twoCopies("useHudText");
   const el = texts.add(name, corner);
   drop = () => el.remove();
-  // `display`: a hidden text keeps no empty line in the corner.
   followOwner(engine, (shown) => void (el.style.display = shown ? "" : "none"));
   let now = "";
   return {
