@@ -113,6 +113,30 @@ it("the end of the actor gives back the pose that each box follows", async () =>
   expect(release.mock.calls.flat()).toEqual(held);
 });
 
+it("an actor made outside of a scene gives its pose back when the engine stops", async () => {
+  const { engine, spawn, close } = await openGame();
+  const poses = engine.inject("transform:2d");
+  const [track, release] = [vi.spyOn(poses, "track"), vi.spyOn(poses, "release")];
+  spawn(LOOK);
+  const held = track.mock.results.map(({ value }) => value);
+  expect(held).toHaveLength(1);
+  await close();
+  expect(release.mock.calls.flat()).toEqual(held);
+});
+
+it("a plugin that leaves gives the pose of a live actor back, once", async () => {
+  const { engine, spawn } = await openGame();
+  const poses = engine.inject("transform:2d");
+  const [track, release] = [vi.spyOn(poses, "track"), vi.spyOn(poses, "release")];
+  const id = spawn(LOOK);
+  const held = track.mock.results.map(({ value }) => value);
+  expect(held).toHaveLength(1);
+  await engine.unuse("@gwenjs/renderer-canvas");
+  expect(release.mock.calls.flat()).toEqual(held);
+  engine.destroyEntity(id);
+  expect(release.mock.calls.flat()).toEqual(held);
+});
+
 it("a hot reload of an actor that waits in its pool does not show it", async () => {
   const { engine, frame } = await openGame();
   const make = (w: number) =>
