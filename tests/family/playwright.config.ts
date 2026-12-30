@@ -18,6 +18,8 @@ export default defineConfig({
     env: { VISUAL },
     url: `http://127.0.0.1:${port}/`,
     timeout: 120_000,
+    // As in the other suite: the game takes its folder away.
+    gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
     reuseExistingServer: false,
   })),
 });

@@ -38,24 +38,39 @@ async function drawnBy(page: Page, port: number) {
   return { ...(await picture(page)), onCanvas };
 }
 
-test("the canvas and renderer-html give the same pixels, but on edges that the browser softens", async ({
+/** The looks of the gallery with an edge that each renderer softens in its own way: round, turned, tiles of 27 by 14. */
+const SOFT = [3, 4, 21];
+const LOOKS = 24;
+
+test("the canvas and renderer-html give the same pixels, but on the soft edges of three looks", async ({
   page,
 }) => {
   const canvas = await drawnBy(page, 4192);
   const html = await drawnBy(page, 4193);
   expect([canvas.onCanvas, html.onCanvas]).toEqual([true, false]);
-  const { width } = html;
+  const { width, height } = html;
+  /** The place of an actor of the gallery, and which look is around a pixel. */
+  const [left, top] = [width / 2 - 450, height / 2 - 100];
+  const lookAt = (x: number, y: number): number => {
+    const [column, row] = [Math.floor((x - left + 50) / 100), Math.floor((y - top + 50) / 100)];
+    return column < 0 || column > 9 || row < 0 ? -1 : row * 10 + column;
+  };
+  const empty = Number.parseInt(BACK.slice(1), 16);
+  const missing = Array.from({ length: LOOKS }, (_, look) => look).filter((look) => {
+    const [x, y] = [left + (look % 10) * 100 + 5, top + Math.floor(look / 10) * 100];
+    return [y - 5, y + 5].every((down) => html.pixels[down * width + x] === empty);
+  });
+  expect(missing, "the looks that the game does not show").toEqual([]);
   /** One colour all around the pixel, in the picture of renderer-html. */
   const flat = (at: number): boolean =>
     [-1, 0, 1].every((down) =>
       [-1, 0, 1].every((across) => html.pixels[at + down * width + across] === html.pixels[at]),
     );
-  // The noise has no flat part: its two looks are the same to the pixel.
-  const isNoise = (at: number): boolean => at % width > 350 && Math.floor(at / width) > 420;
-  const wrong = canvas.pixels.flatMap((colour, at) =>
-    colour !== html.pixels[at] && (flat(at) || isNoise(at))
-      ? [`${at % width},${Math.floor(at / width)}`]
-      : [],
-  );
+  const wrong = canvas.pixels.flatMap((colour, at) => {
+    if (colour === html.pixels[at]) return [];
+    const [x, y] = [at % width, Math.floor(at / width)];
+    const look = lookAt(x, y);
+    return SOFT.includes(look) && !flat(at) ? [] : [`look ${look}: ${x},${y}`];
+  });
   expect(wrong).toEqual([]);
 });
