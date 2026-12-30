@@ -16,7 +16,7 @@ Read the canvas while the engine runs with the plugin. If it does, the mount fai
 
 ### RENDERER_CANVAS:TWO_COPIES {#renderer-canvas-two-copies}
 
-The game has two copies of the package: the plugin comes from one, the look from the other. It would not be drawn.
+The game has two copies of the package: the plugin comes from one, the look from the other. It would not be drawn. A test that gives its own service `renderer:canvas` also gets this error.
 
 Run `npm ls @gwenjs/renderer-canvas` (or `pnpm why`, `yarn why`), and give the same version to all who ask for it.
 
