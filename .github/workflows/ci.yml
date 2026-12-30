@@ -23,6 +23,9 @@ jobs:
   conformance:
     name: conformance
     uses: gwenjs/gwen/.github/workflows/plugin-conformance.yml@v1-alpha
+    with:
+      # In devDependencies, and not in the stack.
+      publish: cli
 
   # The pixels of a built game.
   e2e:
@@ -68,12 +71,13 @@ jobs:
           cd "$RUNNER_TEMP"
           node "$GITHUB_WORKSPACE/.gwen-stack/scripts/stack/registry.mjs" run \
             --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE" \
+            --publish https://github.com/gwenjs/cli \
             --publish https://github.com/gwenjs/renderer-html \
             --cmd "pnpm build" \
             --cmd "pnpm exec playwright install --with-deps chromium" \
             --cmd "pnpm test:e2e" \
+            --cmd "pnpm test:drawing" \
             --cmd "pnpm add -D @gwenjs/renderer-html@*" \
-            --cmd "pnpm test:family" \
             --cmd "pnpm bench"
       - name: Upload Playwright results
         if: failure()
