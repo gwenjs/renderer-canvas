@@ -17,7 +17,16 @@ export async function openHost() {
   await handle.engine.use(
     ScreenPlugin({ sizeProvider: MockSizeProvider({ width: 800, height: 600, dpr: 2 }) }),
   );
-  return { engine: handle.engine, container, errors, frame: () => handle.advance(1, 1 / 60) };
+  const close = async (): Promise<void> => {
+    open.splice(
+      open.findIndex((one) => one.handle === handle),
+      1,
+    );
+    await handle.dispose();
+    container.remove();
+  };
+  const frame = () => handle.advance(1, 1 / 60);
+  return { engine: handle.engine, container, errors, frame, close };
 }
 
 /** Stop every engine that a test opened. Run it in `afterEach`. */
@@ -30,17 +39,30 @@ export async function closeHosts(): Promise<void> {
 
 /**
  * happy-dom has no 2D context: give its canvases one that draws nothing. The pixels are read in
- * Chromium, by `pnpm test:e2e`. Returns the function that takes it back.
+ * Chromium, by `pnpm test:e2e`. `rects`: what `fillRect` was asked, by any canvas.
  */
-export function giveContexts(): () => void {
+export function giveContexts() {
+  const rects: number[][] = [];
   const real = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "getContext");
   Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
     configurable: true,
     value(this: HTMLCanvasElement) {
-      return { canvas: this, clearRect() {} };
+      const nothing = (): void => {};
+      return {
+        canvas: this,
+        clearRect: nothing,
+        save: nothing,
+        restore: nothing,
+        setTransform: nothing,
+        beginPath: nothing,
+        rect: nothing,
+        clip: nothing,
+        fillRect: (...rect: number[]) => void rects.push(rect),
+      };
     },
   });
-  return () => {
+  const takeBack = (): void => {
     if (real) Object.defineProperty(HTMLCanvasElement.prototype, "getContext", real);
   };
+  return { rects, takeBack };
 }

@@ -6,7 +6,7 @@ import { closeHosts, giveContexts, openHost } from "./support/host.js";
 
 let takeBack = (): void => {};
 beforeEach(() => {
-  takeBack = giveContexts();
+  ({ takeBack } = giveContexts());
 });
 afterEach(async () => {
   await closeHosts();

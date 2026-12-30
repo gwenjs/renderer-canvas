@@ -29,3 +29,17 @@ export async function picture(
     return { width, height, pixels };
   }, png);
 }
+
+/** The colour of the page at each world point, as `#rrggbb`: (0, 0) is the middle of the page. */
+export async function colours(
+  page: Page,
+  points: readonly (readonly [x: number, y: number])[],
+): Promise<string[]> {
+  const { width, height, pixels } = await picture(page);
+  const density = await page.evaluate(() => devicePixelRatio);
+  return points.map(([x, y]) => {
+    const [across, down] = [width / 2 + x * density, height / 2 + y * density];
+    const colour = pixels[Math.floor(down) * width + Math.floor(across)] ?? 0;
+    return `#${colour.toString(16).padStart(6, "0")}`;
+  });
+}
