@@ -18,12 +18,10 @@ const STYLE =
 
 const byService = /* @__PURE__ */ new WeakMap<object, Texts>();
 
-/** The texts over the canvas of `service`, for the entry `./hud`. */
 export function textsOf(service: object): Texts | undefined {
   return byService.get(service);
 }
 
-/** `order`: the one of the canvas. */
 export function createTexts(service: object, order: number): Texts {
   let root: HTMLElement | undefined;
   let layer: HTMLElement | undefined;
@@ -62,7 +60,6 @@ export function createTexts(service: object, order: number): Texts {
     },
     end() {
       layer?.remove();
-      root = undefined;
     },
   };
   byService.set(service, texts);
