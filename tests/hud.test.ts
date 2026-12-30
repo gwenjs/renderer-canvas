@@ -250,6 +250,10 @@ describe("a text whose owner does not run", () => {
     expect(await names()).toEqual(ALL);
     pool.release(shot);
     expect(await names()).toEqual(["scene", "system"]);
+    pool.acquire();
+    expect(await names()).toEqual(ALL);
+    pool.release(shot);
+    expect(await names()).toEqual(["scene", "system"]);
     await reload();
     expect(await names()).toEqual(["scene", "system"]);
     await nav.back();
