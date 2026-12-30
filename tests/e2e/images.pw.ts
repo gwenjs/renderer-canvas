@@ -433,6 +433,12 @@ const SAME: readonly (readonly [
     "background: url(/art/sheet.png)",
     "scale(-1, 1)",
   ],
+  [
+    { w: 80, frame: [20, 0, 20, 10], pixelated: true },
+    [20, 10],
+    "background: url(/art/sheet.png) -20px 0 no-repeat; image-rendering: pixelated",
+    "scale(4)",
+  ],
   [{ w: 81, repeat: [27, 14] }, [120, 20], "background: url(/art/sheet.png)", "scale(0.675, 0.7)"],
 ];
 

@@ -55,17 +55,17 @@ test("the letters are 22px, of one width, white with a black edge, and end at th
     texts
       .filter((text) => text.textContent !== "")
       .map((text) => {
-        const { fontFamily, fontSize, color, textShadow } = getComputedStyle(text);
+        const { font, color, textShadow } = getComputedStyle(text);
         const range = document.createRange();
         range.selectNodeContents(text);
         const { left, right } = range.getBoundingClientRect();
         const side = text.matches('[data-gwen-hud="time"], [data-gwen-hud="lap"]') ? right : left;
-        return [side, fontFamily, fontSize, color, textShadow];
+        return [side, font, color, textShadow];
       }),
   );
   const edge = ["1px 1px 0px", "-1px -1px 0px", "1px -1px 0px", "-1px 1px 0px", "0px 0px 3px"];
   const black = edge.map((at) => `rgb(0, 0, 0) ${at}`).join(", ");
-  const style = ["monospace", "22px", "rgb(255, 255, 255)", black];
+  const style = ["22px monospace", "rgb(255, 255, 255)", black];
   const end = VIEWPORT.width - 16;
   expect(letters).toEqual([16, 16, end, end].map((side) => [side, ...style]));
 });
