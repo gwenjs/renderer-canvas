@@ -15,7 +15,7 @@ const box = async (page: Page, name: string) => {
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize(VIEWPORT);
   await page.goto("http://127.0.0.1:4195/");
-  await expect(page.locator("[data-gwen-hud]"), "the texts of the game").toHaveCount(5);
+  await expect(page.locator("[data-gwen-hud]"), "the texts of the game").toHaveCount(6);
 });
 
 test("the texts are in the corners, the first on top, and an empty one takes no place", async ({
@@ -48,6 +48,28 @@ test("a text shows as it is written: its spaces, its lines, and no other line", 
   expect((await box(page, "score")).height).toBe(score.height);
 });
 
+test("the letters are 22px, of one width, white with a black edge, and end at the right in a right corner", async ({
+  page,
+}) => {
+  const letters = await page.locator("[data-gwen-hud]").evaluateAll((texts) =>
+    texts
+      .filter((text) => text.textContent !== "")
+      .map((text) => {
+        const { fontFamily, fontSize, color, textShadow } = getComputedStyle(text);
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const { left, right } = range.getBoundingClientRect();
+        const side = text.matches('[data-gwen-hud="time"], [data-gwen-hud="lap"]') ? right : left;
+        return [side, fontFamily, fontSize, color, textShadow];
+      }),
+  );
+  const edge = ["1px 1px 0px", "-1px -1px 0px", "1px -1px 0px", "-1px 1px 0px", "0px 0px 3px"];
+  const black = edge.map((at) => `rgb(0, 0, 0) ${at}`).join(", ");
+  const style = ["monospace", "22px", "rgb(255, 255, 255)", black];
+  const end = VIEWPORT.width - 16;
+  expect(letters).toEqual([16, 16, end, end].map((side) => [side, ...style]));
+});
+
 test("the texts are in front of the pictures: light letters with a dark edge", async ({ page }) => {
   await frames(page);
   const { x, y, width, height } = await box(page, "score");
@@ -76,7 +98,7 @@ test("a screen reader finds the texts that show, in their order, and no other", 
   const read = nodes
     .filter(({ ignored, role }) => !ignored && role?.value === "StaticText")
     .map(({ name }) => String(name?.value).replace(/\s+/g, " ").trim());
-  expect(read).toEqual(["SCORE 12", "LIVES 3 <b>x</b>", "TIME 99"]);
+  expect(read).toEqual(["SCORE 12", "LIVES 3 <b>x</b>", "TIME 99", "2/3"]);
 });
 
 test("one simple rule of the game wins, before or after the style of the package", async ({

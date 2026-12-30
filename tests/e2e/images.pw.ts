@@ -1,10 +1,11 @@
 /** `useImage` and `preloadImage` of `@gwenjs/renderer-canvas/visual`, read on the pixels. */
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import type { ImageLook } from "@gwenjs/schema";
 import { BACK, add, call } from "./board.js";
 import { png } from "../support/png.js";
 import type { Pixel } from "../support/png.js";
-import { colours, extent, frames } from "./screen.js";
+import { colours, extent, frames, picture } from "./screen.js";
 
 const [RED, GREEN, BLUE, WHITE] = ["#ff0000", "#00ff00", "#0000ff", "#ffffff"] as const;
 const [R, G, B, W]: readonly Pixel[] = [
@@ -26,6 +27,10 @@ const FILES: Record<string, Buffer> = {
   // White, then red that nobody can see.
   "edge.png": png(2, 1, (x) => (x === 0 ? W : [255, 0, 0, 0])),
   "pair.png": png(2, 1, (x) => (x === 0 ? R : G)),
+  // 64 by 64, each pixel another colour.
+  "noise.png": png(64, 64, (x, y) => [(x * 97) % 256, (y * 61) % 256, (x * y * 31) % 256, 255]),
+  // The sheet times #f80, for the CSS.
+  "tinted.png": png(40, 20, (x, y) => [x < 20 ? 255 : 0, y < 10 === x < 20 ? 0 : 136, 0, 255]),
 };
 
 const art = (name: string) => ({ kind: "image", key: name, url: `/art/${name}` }) as const;
@@ -387,6 +392,104 @@ test("pixelated keeps hard pixels, for the life of the look", async ({ page }) =
   const soft = await colours(page, at);
   expect(soft).not.toContain(RED);
   expect(soft).not.toContain(GREEN);
+});
+
+/** A picture, and the CSS of the box that shows the same one: a file is scaled by a transform. */
+const SAME: readonly (readonly [
+  look: Omit<ImageLook, "image"> & { readonly file?: string; readonly turn?: number },
+  size: readonly [w: number, h: number],
+  css: string,
+  transform?: string,
+])[] = [
+  [{ w: 80 }, [40, 20], "background: url(/art/sheet.png) no-repeat", "scale(2)"],
+  [{ w: 20 }, [40, 20], "background: url(/art/sheet.png) no-repeat", "scale(0.5)"],
+  [
+    { w: 80, frame: [20, 0, 20, 10] },
+    [20, 10],
+    "background: url(/art/sheet.png) -20px 0 no-repeat",
+    "scale(4)",
+  ],
+  [{ file: "noise.png" }, [64, 64], "background: url(/art/noise.png) no-repeat"],
+  [
+    { file: "noise.png", w: 40 },
+    [64, 64],
+    "background: url(/art/noise.png) no-repeat",
+    "scale(0.625)",
+  ],
+  [
+    { w: 80, pixelated: true, turn: 0.4 },
+    [40, 20],
+    "background: url(/art/sheet.png) no-repeat; image-rendering: pixelated",
+    "rotate(0.4rad) scale(2)",
+  ],
+  [
+    { tint: "#f80", opacity: 0.5 },
+    [40, 20],
+    "background: url(/art/tinted.png) no-repeat; opacity: 0.5",
+  ],
+  [
+    { w: 70, h: 50, repeat: [40, 20], flipX: true },
+    [70, 50],
+    "background: url(/art/sheet.png)",
+    "scale(-1, 1)",
+  ],
+  [{ w: 81, repeat: [27, 14] }, [120, 20], "background: url(/art/sheet.png)", "scale(0.675, 0.7)"],
+];
+
+test("a picture that is scaled, turned, clear or repeated has the pixels that the browser gives to CSS, but on the soft edges of copies", async ({
+  page,
+}) => {
+  await call(page, "preload", "/art/noise.png");
+  // The centre of some pixels of a reduced file falls between two pixels of the file: which one the browser
+  // takes depends on the place. At these places, CSS and the canvas take the same one.
+  const at = (i: number) => [(i % 5) * 100 - 550, Math.floor(i / 5) * 100 - 50] as const;
+  for (const [i, [{ file = "sheet.png", turn = 0, ...look }]] of SAME.entries())
+    await add(page, { at: at(i), turn, images: [{ image: art(file), ...look }] });
+  const canvas = await picture(page);
+  await page.evaluate(
+    async (boxes) => {
+      document.querySelector("canvas")?.remove();
+      for (const [x, y, w, h, css, transform = ""] of boxes) {
+        const box = document.createElement("div");
+        // From the place of the actor, as in a game: another order rounds a reduced file in another way.
+        box.style.cssText = `position: fixed; left: 50%; top: 50%; transform-origin: 0 0; width: ${w}px; height: ${h}px; ${css}`;
+        box.style.transform = `translate(${x}px, ${y}px) ${transform} translate(${-w / 2}px, ${-h / 2}px)`;
+        document.body.append(box);
+      }
+      const files = ["sheet", "noise", "tinted"].map((name) => {
+        const file = new Image();
+        file.src = `/art/${name}.png`;
+        return file.decode();
+      });
+      await Promise.all(files);
+    },
+    SAME.map(([, [w, h], css, transform], i) => [...at(i), w, h, css, transform] as const),
+  );
+  await frames(page, 6);
+  const css = await picture(page);
+  const { width, height } = css;
+  const cellOf = (i: number): number => {
+    const [column, row] = [
+      Math.floor((i % width) / 100 - width / 200 + 6),
+      Math.floor(Math.floor(i / width) / 100 - height / 200 + 1),
+    ];
+    return column < 0 || column > 4 || row < 0 || row > 1 ? -1 : row * 5 + column;
+  };
+  const empty = Number.parseInt(BACK.slice(1), 16);
+  const seen = new Set(css.pixels.flatMap((colour, i) => (colour === empty ? [] : [cellOf(i)])));
+  expect([...seen].sort((a, b) => a - b)).toEqual(SAME.map((_, i) => i));
+  /** One colour all around the pixel, in the picture of the CSS. */
+  const flat = (i: number): boolean =>
+    [-1, 0, 1].every((down) =>
+      [-1, 0, 1].every((across) => css.pixels[i + down * width + across] === css.pixels[i]),
+    );
+  // Copies of 27 by 14 pixels of a file of 40 by 20: their edges are soft, each in its own way.
+  const soft = SAME.length - 1;
+  const wrong = canvas.pixels.flatMap((colour, i) => {
+    if (colour === css.pixels[i] || (cellOf(i) === soft && !flat(i))) return [];
+    return [`${JSON.stringify(SAME[cellOf(i)]?.[0])}: ${i % width},${Math.floor(i / width)}`];
+  });
+  expect(wrong).toEqual([]);
 });
 
 test("for equal orders the last look made is in front, a box or a picture", async ({ page }) => {
