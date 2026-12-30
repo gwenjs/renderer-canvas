@@ -248,11 +248,15 @@ test("an opacity outside of 0 to 1 is 0 or 1, NaN is 1, and never that of the lo
   ).toEqual([GREEN, BLUE, RED]);
 });
 
-test("an actor whose place is NaN is not drawn, and never at the place of the actor before", async ({
+test("an actor whose place, turn or scale is NaN is not drawn, and never at the place of the actor before", async ({
   page,
 }) => {
   await add(page, { at: [100, 0], looks: [{ w: 20, h: 20, color: GREEN }] });
-  await add(page, { at: [Number.NaN, 0], looks: [{ w: 20, h: 20, color: RED }] });
+  const looks = [{ w: 20, h: 20, color: RED }] as const;
+  await add(page, { at: [Number.NaN, 0], looks });
+  await add(page, { turn: Number.NaN, looks });
+  await add(page, { scale: [Number.NaN, 1], looks });
+  await add(page, { scale: [1, Number.NaN], looks });
   expect(
     await colours(page, [
       [100, 0],
@@ -261,7 +265,7 @@ test("an actor whose place is NaN is not drawn, and never at the place of the ac
   ).toEqual([GREEN, BACK]);
 });
 
-test("a camera whose place is NaN shows nothing, not a box in the corner, and the next one shows the game", async ({
+test("a camera whose place, zoom or turn is NaN shows nothing, not a box in the corner, and the next one shows the game", async ({
   page,
 }) => {
   await add(page, { looks: [{ w: 40, h: 40, color: RED }] });
@@ -269,8 +273,14 @@ test("a camera whose place is NaN shows nothing, not a box in the corner, and th
     [-635, -355],
     [0, 0],
   ] as const;
-  await call(page, "look", Number.NaN);
-  expect(await colours(page, at)).toEqual([BACK, BACK]);
+  for (const [x, zoom, turn] of [
+    [Number.NaN, 1, 0],
+    [0, Number.NaN, 0],
+    [0, 1, Number.NaN],
+  ] as const) {
+    await call(page, "look", x, zoom, turn);
+    expect(await colours(page, at), `${[x, zoom, turn]}`).toEqual([BACK, BACK]);
+  }
   await call(page, "look", 0);
   expect(await colours(page, at)).toEqual([BACK, RED]);
 });

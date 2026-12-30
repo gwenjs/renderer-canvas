@@ -1,4 +1,4 @@
-/** A game on the server of `gwen dev`: the package is installed, not linked. */
+/** A game on the development server of Vite, with gwen(): the package is installed, not linked. */
 import { expect, test } from "@playwright/test";
 import { colours } from "./screen.js";
 

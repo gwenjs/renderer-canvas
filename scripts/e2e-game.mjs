@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Serve one fixture game with the real gwen() plugin: its production build, or with `dev` the
- * server that `gwen dev` starts.
+ * development server of Vite.
  *
  *   node scripts/e2e-game.mjs <fixture> <port> [dev]
  *
@@ -26,6 +26,10 @@ import { build, createServer, preview } from "vite";
 const root = resolve(import.meta.dirname, "..");
 const [fixture, port, dev] = process.argv.slice(2);
 const app = realpathSync(mkdtempSync(join(tmpdir(), "renderer-canvas-e2e-")));
+// Also after a build that fails, and after a signal while it runs.
+process.on("exit", () => rmSync(app, { recursive: true, force: true }));
+process.on("SIGTERM", () => process.exit(0));
+process.on("SIGINT", () => process.exit(0));
 const installed = join(app, "node_modules/@gwenjs");
 cpSync(join(root, "fixtures", fixture), app, { recursive: true });
 mkdirSync(installed, { recursive: true });
@@ -47,10 +51,3 @@ if (dev === "dev") {
   server = await preview({ root: app, configFile: false, preview: listen });
 }
 server.printUrls();
-const stop = () => {
-  server.httpServer?.close();
-  rmSync(app, { recursive: true, force: true });
-  process.exit(0);
-};
-process.on("SIGTERM", stop);
-process.on("SIGINT", stop);

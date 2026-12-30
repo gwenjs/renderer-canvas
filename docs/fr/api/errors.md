@@ -16,7 +16,7 @@ Lisez le canvas pendant que le moteur tourne avec le plugin. Si c'est le cas, le
 
 ### RENDERER_CANVAS:TWO_COPIES {#renderer-canvas-two-copies}
 
-Le jeu a deux copies du paquet : le plugin vient de l'une, l'élément de l'autre. Il ne serait pas dessiné.
+Le jeu a deux copies du paquet : le plugin vient de l'une, l'élément de l'autre. Il ne serait pas dessiné. Un test qui donne son propre service `renderer:canvas` reçoit aussi cette erreur.
 
 Lancez `npm ls @gwenjs/renderer-canvas` (ou `pnpm why`, `yarn why`), et donnez la même version à tous ceux qui le demandent.
 

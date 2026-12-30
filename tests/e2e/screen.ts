@@ -16,6 +16,7 @@ function told(filter: number, left: number, up: number, corner: number): number 
   if (filter === 1) return left;
   if (filter === 2) return up;
   if (filter === 3) return (left + up) >> 1;
+  if (filter !== 4) throw new Error(`a PNG with the filter ${filter}`);
   const [a, b, c] = [
     Math.abs(up - corner),
     Math.abs(left - corner),
@@ -45,6 +46,7 @@ export async function picture(
   }
   const rows = inflateSync(Buffer.concat(parts));
   const line = width * size;
+  if (rows.length !== height * (line + 1)) throw new Error("a PNG that is cut");
   let above = new Uint8Array(line);
   const pixels: number[] = [];
   for (let y = 0; y < height; y += 1) {

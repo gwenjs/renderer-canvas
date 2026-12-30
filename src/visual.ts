@@ -31,7 +31,7 @@ function useLook<L extends VisualStyle>(
   if (looks === undefined) {
     throw new GwenRendererCanvasError(
       RendererCanvasErrorCodes.TWO_COPIES,
-      "The game has two copies of @gwenjs/renderer-canvas: one draws, the look comes from the other.",
+      "The game has two copies of @gwenjs/renderer-canvas, or another service took its name.",
       name,
     );
   }
