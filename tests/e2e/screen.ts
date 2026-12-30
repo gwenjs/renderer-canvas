@@ -79,3 +79,17 @@ export async function colours(
     return `#${colour.toString(16).padStart(6, "0")}`;
   });
 }
+
+/** The rectangle of the page that is not `back`: its left, top, width and height, from the middle. */
+export async function extent(page: Page, back: string): Promise<number[]> {
+  const { width, height, pixels } = await picture(page);
+  const empty = Number.parseInt(back.slice(1), 16);
+  let [left, top, right, bottom] = [width, height, 0, 0];
+  pixels.forEach((pixel, at) => {
+    if (pixel === empty) return;
+    const [x, y] = [at % width, Math.floor(at / width)];
+    [left, top] = [Math.min(left, x), Math.min(top, y)];
+    [right, bottom] = [Math.max(right, x + 1), Math.max(bottom, y + 1)];
+  });
+  return right === 0 ? [] : [left - width / 2, top - height / 2, right - left, bottom - top];
+}

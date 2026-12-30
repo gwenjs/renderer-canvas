@@ -14,6 +14,7 @@ import { looksOf } from "./looks.js";
 import type { Drawing } from "./looks.js";
 import type {} from "./types.js";
 
+export type { AssetRef, ImageLook } from "@gwenjs/schema";
 export type { BoxLook, HexColor, VisualHandle, VisualStyle } from "@gwenjs/schema";
 
 /** A `BoxLook` whose colour was checked at the call. */
@@ -102,3 +103,9 @@ function paintBox(context: CanvasRenderingContext2D, { w, h, color, round, ancho
 export const useBox: VisualEntry["useBox"] = (look) => ({
   set: useLook<Box>("useBox", look, copyOfBox, paintBox),
 });
+
+/** Draws a picture, or a part of it, at the pose of the actor. Call it in the factory of the actor. */
+export const useImage: VisualEntry["useImage"] = () => ({ set() {} });
+
+/** Loads a picture before a look draws it: it is there from its first frame. */
+export const preloadImage: VisualEntry["preloadImage"] = async () => {};

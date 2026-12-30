@@ -1,6 +1,9 @@
 import { useActor, useActorLookup, useActorPool } from "#gwen/actor";
+import { useEngine } from "#gwen/core";
 import { defineScene, useScenes } from "#gwen/scene";
 import { onUpdate } from "#gwen/system";
+import { preloadImage } from "@gwenjs/renderer-canvas/visual";
+import { GwenError } from "@gwenjs/schema";
 import type { EntityId } from "@gwenjs/schema";
 import { Piece, PiecePool } from "../actors/piece.js";
 import { lab } from "../plugins/lab.js";
@@ -9,6 +12,7 @@ import { lab } from "../plugins/lab.js";
 export const Board = defineScene(
   "board",
   () => {
+    const engine = useEngine();
     const pieces = useActor(Piece);
     const lookup = useActorLookup(Piece);
     const pool = useActorPool(PiecePool);
@@ -29,11 +33,23 @@ export const Board = defineScene(
     lab.add = (props) => made(() => pieces.spawn(props));
     lab.remove = (id) => pieces.despawn(idOf(id));
     lab.change = (id, look, change) => lookup.get(idOf(id))?.looks[look]?.set(change);
+    lab.changeImage = (id, image, change) => lookup.get(idOf(id))?.images[image]?.set(change);
+    lab.preload = (url) =>
+      engine
+        .run(() => preloadImage({ kind: "image", key: url, url }))
+        .then(
+          () => undefined,
+          (error: unknown) => (error instanceof GwenError ? error.code : String(error)),
+        );
+    const errors: string[] = [];
+    lab.errors = () => errors;
+    engine.errors.on(({ code, message }) => errors.push(`${code} ${message.split('"')[1]}`));
     lab.take = (props) => made(() => pool.acquire(props));
     lab.retake = (props) => ids.push(pool.acquire(props)) - 1;
     lab.release = (id) => pool.release(idOf(id));
     lab.push = (scene) => scenes.push(scene);
     lab.back = () => scenes.back();
+    lab.stop = () => engine.stop();
   },
   { keepAlive: true },
 );
