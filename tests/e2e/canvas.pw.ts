@@ -1,7 +1,7 @@
 /** The canvas of a built game, on the real WASM, read on the pixels of Chromium. */
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { frames, picture } from "./screen.js";
+import { chessboard, frames, picture, wrongPixels } from "./screen.js";
 
 declare global {
   interface Window {
@@ -24,39 +24,6 @@ async function open(page: Page): Promise<void> {
   await page.goto("/");
   await page.locator('canvas[data-gwen-layer="renderer:canvas:world"]').waitFor();
   await frames(page);
-}
-
-/** Draw a chessboard on the canvas, one pixel of the canvas for each square, over `count` pictures. */
-async function chessboard(page: Page, count: number): Promise<void> {
-  await page.evaluate((times) => {
-    let left = times;
-    // Asked after the frame of the engine: it comes after it in each picture.
-    const paint = (): void => {
-      const context = document.querySelector("canvas")?.getContext("2d");
-      if (!context) throw new Error("no canvas");
-      const { width, height } = context.canvas;
-      const board = context.createImageData(width, height);
-      for (let i = 0; i < width * height; i += 1) {
-        const white = (i + Math.floor(i / width) * ((width + 1) % 2)) % 2 === 0;
-        board.data.fill(white ? 255 : 0, i * 4, i * 4 + 3);
-        board.data[i * 4 + 3] = 255;
-      }
-      context.putImageData(board, 0, 0);
-      if ((left -= 1) > 0) requestAnimationFrame(paint);
-    };
-    requestAnimationFrame(paint);
-  }, count);
-  await frames(page);
-}
-
-/** How many pixels of the screen are not the square of the chessboard that is there. */
-async function wrongPixels(page: Page) {
-  const { width, height, pixels } = await picture(page);
-  const wrong = pixels.filter((colour, i) => {
-    const white = ((i % width) + Math.floor(i / width)) % 2 === 0;
-    return colour !== (white ? 0xffffff : 0);
-  });
-  return { width, height, wrong: wrong.length };
 }
 
 test("with nothing to draw, the page behind the canvas is seen", async ({ page }) => {

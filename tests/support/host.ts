@@ -21,9 +21,8 @@ export async function openHost({ scenes = false } = {}) {
   const errors: { readonly code: string; readonly error?: unknown }[] = [];
   handle.engine.errors.on((event) => errors.push(event));
   await handle.engine.use(RenderHostPlugin({ container }));
-  await handle.engine.use(
-    ScreenPlugin({ sizeProvider: MockSizeProvider({ width: 800, height: 600, dpr: 2 }) }),
-  );
+  const sizeProvider = MockSizeProvider({ width: 800, height: 600, dpr: 2 });
+  await handle.engine.use(ScreenPlugin({ sizeProvider }));
   const close = async (): Promise<void> => {
     open.splice(
       open.findIndex((one) => one.handle === handle),
@@ -33,7 +32,7 @@ export async function openHost({ scenes = false } = {}) {
     container.remove();
   };
   const frame = () => handle.advance(1, 1 / 60);
-  return { engine: handle.engine, container, errors, frame, close };
+  return { engine: handle.engine, container, errors, frame, close, resize: sizeProvider.emit };
 }
 
 /** Stop every engine that a test opened. Run it in `afterEach`. */

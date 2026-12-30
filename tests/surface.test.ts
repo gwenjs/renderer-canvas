@@ -29,18 +29,42 @@ it("on the render host: one canvas for each engine, its size, the end of an engi
   ).resolves.toBeUndefined();
 });
 
+/** Of each canvas: its pixels, then its box in the page. */
+const sizesIn = (container: HTMLElement) =>
+  [...container.querySelectorAll("canvas")].map(({ width, height, style }) => [
+    [width, height],
+    [style.width, style.height],
+  ]);
+
 it("unuse takes the canvas out of the page, and the plugin can come back at the same size", async () => {
   const { engine, container, frame } = await openHost();
-  const sizes = () =>
-    [...container.querySelectorAll("canvas")].map(({ width, height }) => [width, height]);
+  const sizes = () => sizesIn(container);
+  const full = [
+    [1600, 1200],
+    ["800px", "600px"],
+  ];
   await engine.use(CanvasRendererPlugin());
   await frame();
-  expect(sizes()).toEqual([[1600, 1200]]);
+  expect(sizes()).toEqual([full]);
   await engine.unuse("@gwenjs/renderer-canvas");
   expect(sizes()).toEqual([]);
   expect(engine.inject("layerManager").has("renderer:canvas")).toBe(false);
   await engine.use(CanvasRendererPlugin());
-  expect(sizes()).toEqual([[1600, 1200]]);
+  expect(sizes()).toEqual([full]);
+});
+
+it("a density that changes alone changes the pixels of the canvas, not its box", async () => {
+  const { engine, container, frame, resize } = await openHost();
+  await engine.use(CanvasRendererPlugin());
+  await frame();
+  resize(800, 600, 1.5);
+  await frame();
+  expect(sizesIn(container)).toEqual([
+    [
+      [1200, 900],
+      ["800px", "600px"],
+    ],
+  ]);
 });
 
 it("order is the place of the canvas among the layers, 0 by default", async () => {
