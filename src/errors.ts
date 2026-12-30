@@ -31,3 +31,12 @@ export class GwenRendererCanvasError extends GwenError {
     this.name = "GwenRendererCanvasError";
   }
 }
+
+/** The service of the engine is not one of this copy of the package. */
+export function twoCopies(composable: string): GwenRendererCanvasError {
+  return new GwenRendererCanvasError(
+    RendererCanvasErrorCodes.TWO_COPIES,
+    "The game has two copies of @gwenjs/renderer-canvas, or another service took its name.",
+    composable,
+  );
+}

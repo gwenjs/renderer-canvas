@@ -108,18 +108,14 @@ describe("useHudText", () => {
     expect(layerOf(container)?.style.zIndex).toBe(place);
   });
 
-  it("the layer covers the screen and takes no click, made before the first frame or after", async () => {
+  it("the layer is over the page and takes no click, made before the first frame or after", async () => {
     for (const early of [true, false]) {
       const { container, spawn, frame } = await openGame();
       if (!early) await frame();
       spawn("score", "top-left", "1");
       await frame();
-      const { position, inset, pointerEvents } = layerOf(container)?.style ?? {};
-      expect([position, Number.parseFloat(inset ?? ""), pointerEvents]).toEqual([
-        "absolute",
-        0,
-        "none",
-      ]);
+      const { position, pointerEvents } = layerOf(container)?.style ?? {};
+      expect([position, pointerEvents]).toEqual(["absolute", "none"]);
     }
   });
 

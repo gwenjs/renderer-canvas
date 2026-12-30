@@ -3,16 +3,16 @@
  *
  * @module
  */
-import { onDisable, onEnable, useEntityId } from "#gwen/actor";
+import { useEntityId } from "#gwen/actor";
 import { onCleanup, useEngine, type GwenEngine } from "#gwen/core";
 import { useService } from "#gwen/system";
-import { getCurrentScope } from "@gwenjs/kit";
 import { checkHexColor, pictureOf, RendererErrorCodes, type Picture } from "@gwenjs/renderer-core";
 import type { BoxLook, HexColor, ImageLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
 import type { Cut } from "./cuts.js";
-import { GwenRendererCanvasError, RendererCanvasErrorCodes } from "./errors.js";
+import { GwenRendererCanvasError, RendererCanvasErrorCodes, twoCopies } from "./errors.js";
 import { looksOf } from "./looks.js";
 import type { Drawing, Looks } from "./looks.js";
+import { followOwner } from "./owner.js";
 import type {} from "./types.js";
 
 export type { AssetRef, ImageLook } from "@gwenjs/schema";
@@ -46,19 +46,12 @@ function useLook<L extends VisualStyle>(
   const entity = useEntityId(name);
   const engine = useEngine(name);
   const looks = looksOf(useService("renderer:canvas"));
-  if (looks === undefined) {
-    throw new GwenRendererCanvasError(
-      RendererCanvasErrorCodes.TWO_COPIES,
-      "The game has two copies of @gwenjs/renderer-canvas, or another service took its name.",
-      name,
-    );
-  }
-  const scope = getCurrentScope();
+  if (looks === undefined) throw twoCopies(name);
   let now = copy(look);
   let ended = false;
   let told = false;
-  /** In its pool. `state` says it here, for a hot reload, and not under a modal: see `onDisable`. */
-  let parked = scope?.state === "dormant";
+  /** Its owner is on the screen. */
+  let present = false;
   const drawing: Drawing = {
     entity,
     ref: looks.poses.track(entity),
@@ -94,23 +87,19 @@ function useLook<L extends VisualStyle>(
     } catch (error) {
       drawing.fail(error);
     }
-    drawing.shown = ready && visible && !parked && scope?.state !== "asleep";
+    drawing.shown = ready && visible && present;
     // The canvas ignores NaN, and what is not from 0 to 1: it would keep the one of the look before.
     drawing.opacity = Number.isNaN(opacity) ? 1 : Math.min(1, Math.max(0, opacity));
     if (order === drawing.order) return;
     drawing.order = order;
     looks.sort();
   };
-  write();
   looks.add(drawing);
   onCleanup(drawing.end);
-  const park = (value: boolean): void => {
-    parked = value;
+  followOwner(engine, (shown) => {
+    present = shown;
     write();
-  };
-  onDisable(() => park(true));
-  onEnable(() => park(false));
-  scope?.onStateChange(write);
+  });
   return (change) => {
     now = copy({ ...now, ...change });
     write();
