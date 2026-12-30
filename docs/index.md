@@ -24,7 +24,7 @@ export default defineConfig({
 
 ```ts
 import { defineActor, useTransform } from "@gwenjs/core/actor";
-import { useBox } from "@gwenjs/renderer-canvas/visual";
+import { useBox } from "#gwen/visual";
 
 export const Hero = defineActor("Hero", () => {
   const transform = useTransform();
@@ -33,13 +33,13 @@ export const Hero = defineActor("Hero", () => {
 });
 ```
 
-The box follows the actor: its place, its rotation and its scale. y goes down, one unit is one CSS pixel at zoom 1, and `anchor` is the point of the box put on the actor. A higher `order` is in front; for equal orders, the box made last is. With no camera, or with a perspective one, (0, 0) is the middle of the screen. `#gwen/visual` does not lead here yet. Import `useBox` from this package.
+The box follows the actor: its place, its rotation and its scale. y goes down, one unit is one CSS pixel at zoom 1, and `anchor` is the point of the box put on the actor. A higher `order` is in front; for equal orders, the box made last is. With no camera, or with a perspective one, (0, 0) is the middle of the screen. The build links `#gwen/visual` to this package. If another renderer of the game has it too, choose with `contracts: { visual: "@gwenjs/renderer-canvas" }` in the config.
 
 ## Draw a picture
 
 ```ts
 import { defineActor, useTransform } from "@gwenjs/core/actor";
-import { useImage } from "@gwenjs/renderer-canvas/visual";
+import { useImage } from "#gwen/visual";
 
 export const Knight = defineActor("Knight", () => {
   useTransform();
