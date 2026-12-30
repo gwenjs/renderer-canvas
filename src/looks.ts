@@ -20,6 +20,8 @@ export interface Drawing {
   opacity: number;
   /** Draws around (0, 0), the place of the actor. */
   paint(context: CanvasRenderingContext2D): void;
+  /** Gives back what the look holds. */
+  end(): void;
 }
 
 export interface Looks {
@@ -30,6 +32,8 @@ export interface Looks {
   /** The order of a look changed. */
   sort(): void;
   draw(context: CanvasRenderingContext2D, views: readonly RenderView[]): void;
+  /** The renderer ends. An actor outside of a scene has no end of its own when the engine stops. */
+  end(): void;
 }
 
 const byService = /* @__PURE__ */ new WeakMap<object, Looks>();
@@ -116,6 +120,7 @@ export function createLooks(service: object, engine: LookSource): Looks {
       drawings.splice(drawings.indexOf(drawing), 1);
     },
     sort: () => void (sorted = false),
+    end: () => [...drawings].forEach((drawing) => drawing.end()),
     draw(context, views) {
       if (!sorted) drawings.sort((one, other) => one.order - other.order || one.rank - other.rank);
       sorted = true;

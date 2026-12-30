@@ -32,6 +32,8 @@ export function createCanvasService(order: number, engine: LookSource): CanvasRe
     unmount() {
       context?.canvas.remove();
       context = undefined;
+      // The host never mounts it again: it leaves, or the engine stops.
+      looks.end();
     },
     // The host says the size again after each `mount`.
     resize(cssWidth, cssHeight, density) {
