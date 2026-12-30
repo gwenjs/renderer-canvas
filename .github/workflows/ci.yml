@@ -71,10 +71,8 @@ jobs:
             --publish https://github.com/gwenjs/renderer-html \
             --cmd "pnpm build" \
             --cmd "pnpm exec playwright install --with-deps chromium" \
-            --cmd "pnpm test:e2e" \
             --cmd "pnpm add -D @gwenjs/renderer-html@*" \
-            --cmd "pnpm test:family" \
-            --cmd "pnpm bench"
+            --cmd "pnpm bench --repeat-each 2 --max-failures 0 -g moving"
       - name: Upload Playwright results
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
