@@ -5,9 +5,16 @@ import { MockSizeProvider } from "@gwenjs/renderer-core/testing";
 
 const open: { handle: RealEngineHandle; container: HTMLElement }[] = [];
 
-/** A real engine with the real render host, in a container of 800 by 600 at density 2. */
-export async function openHost() {
-  const handle = await createRealEngine({ variant: "light", maxEntities: 16 });
+/**
+ * A real engine with the real render host, in a container of 800 by 600 at density 2. `scenes`: a
+ * test starts scenes in it.
+ */
+export async function openHost({ scenes = false } = {}) {
+  const handle = await createRealEngine({
+    variant: "light",
+    maxEntities: 16,
+    ...(scenes && { scenes: true }),
+  });
   const container = document.createElement("div");
   open.push({ handle, container });
   document.body.appendChild(container);

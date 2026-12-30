@@ -43,15 +43,18 @@ it("installs the plugin of the package, with the options of the game", async () 
   ]);
 });
 
-it("is what #gwen/visual leads to", () => {
-  expect(rendererCanvas.implements).toEqual({ visual: "@gwenjs/renderer-canvas/visual" });
+it("is what #gwen/hud and #gwen/visual lead to", () => {
+  expect(rendererCanvas.implements).toEqual({
+    hud: "@gwenjs/renderer-canvas/hud",
+    visual: "@gwenjs/renderer-canvas/visual",
+  });
 });
 
 it("a wrong option is found at the build", () => {
   expect(rendererCanvas.validate?.({ order: 0.5 })).toEqual([
     {
       path: "order",
-      expected: "a whole number from -2147483648 to 2147483647",
+      expected: "a whole number from -2147483648 to 2147483646",
       received: "0.5",
       owner: "@gwenjs/renderer-canvas",
     },
