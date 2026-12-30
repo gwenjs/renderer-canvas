@@ -9,6 +9,7 @@ import { useService } from "#gwen/system";
 import { getCurrentScope } from "@gwenjs/kit";
 import { checkHexColor } from "@gwenjs/renderer-core";
 import type { BoxLook, HexColor, VisualEntry, VisualStyle } from "@gwenjs/schema";
+import { GwenRendererCanvasError, RendererCanvasErrorCodes } from "./errors.js";
 import { looksOf } from "./looks.js";
 import type { Drawing } from "./looks.js";
 import type {} from "./types.js";
@@ -27,7 +28,13 @@ function useLook<L extends VisualStyle>(
 ): (change: Partial<L>) => void {
   const entity = useEntityId(name);
   const looks = looksOf(useService("renderer:canvas"));
-  if (looks === undefined) return () => {};
+  if (looks === undefined) {
+    throw new GwenRendererCanvasError(
+      RendererCanvasErrorCodes.TWO_COPIES,
+      "The game has two copies of @gwenjs/renderer-canvas: one draws, the look comes from the other.",
+      name,
+    );
+  }
   const scope = getCurrentScope();
   let now = copy(look);
   /** In its pool. `state` says it here, for a hot reload, and not under a modal: see `onDisable`. */

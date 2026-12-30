@@ -14,6 +14,12 @@ Run in a browser that draws in 2D on a canvas, and close the pages that hold man
 
 Read the canvas while the engine runs with the plugin. If it does, the mount failed: look at `engine.errors`.
 
+### RENDERER_CANVAS:TWO_COPIES {#renderer-canvas-two-copies}
+
+The game has two copies of the package: the plugin comes from one, the look from the other. It would not be drawn.
+
+Run `pnpm why @gwenjs/renderer-canvas`, and give the same version to all who ask for it.
+
 ## Other errors that you can meet
 
 - `APP:CONFIG_INVALID` at the build, `CORE:PLUGIN_OPTIONS_INVALID` from `engine.use()`: `order` is not a whole number of 32 bits.
