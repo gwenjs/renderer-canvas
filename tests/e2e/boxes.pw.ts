@@ -415,8 +415,7 @@ test.describe("at density 1.5", () => {
   test("three viewports side by side paint each pixel once", async ({ page }) => {
     await call(page, "split", 3);
     await add(page, { looks: [{ w: 2000, h: 100, color: GREEN, opacity: 0.5 }] });
-    // The framework rounds the width of a viewport: the last pixels of the row have none.
-    const row = Array.from({ length: 1498 }, (_, i) => [(i + 0.5) / 1.5 - 500, 0] as const);
+    const row = Array.from({ length: 1500 }, (_, i) => [(i + 0.5) / 1.5 - 500, 0] as const);
     expect(new Set(await colours(page, row))).toEqual(new Set(["#109010"]));
   });
 });
