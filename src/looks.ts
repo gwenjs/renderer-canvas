@@ -62,18 +62,17 @@ export function createLooks(service: object, engine: LookSource): Looks {
         at.x = at.y = at.rotation = 0;
         at.scaleX = at.scaleY = 1;
       }
-      // The canvas ignores such a matrix: the look would take the place of the one before.
-      if (!Number.isFinite(at.x + at.y + at.rotation + at.scaleX + at.scaleY)) continue;
       const cos = Math.cos(at.rotation);
       const sin = Math.sin(at.rotation);
-      context.setTransform(
-        (a * cos + c * sin) * at.scaleX,
-        (b * cos + d * sin) * at.scaleX,
-        (c * cos - a * sin) * at.scaleY,
-        (d * cos - b * sin) * at.scaleY,
-        a * at.x + c * at.y + e,
-        b * at.x + d * at.y + f,
-      );
+      const ma = (a * cos + c * sin) * at.scaleX;
+      const mb = (b * cos + d * sin) * at.scaleX;
+      const mc = (c * cos - a * sin) * at.scaleY;
+      const md = (d * cos - b * sin) * at.scaleY;
+      const me = a * at.x + c * at.y + e;
+      const mf = b * at.x + d * at.y + f;
+      // The canvas ignores such a matrix: the look would take the place of the one before.
+      if (!Number.isFinite(ma + mb + mc + md + me + mf)) continue;
+      context.setTransform(ma, mb, mc, md, me, mf);
       context.globalAlpha = drawing.opacity;
       drawing.paint(context);
     }
