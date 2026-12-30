@@ -4,6 +4,7 @@ import { GwenError } from "@gwenjs/schema";
 export const RendererCanvasErrorCodes = {
   CONTEXT_UNAVAILABLE: "RENDERER_CANVAS:CONTEXT_UNAVAILABLE",
   NOT_MOUNTED: "RENDERER_CANVAS:NOT_MOUNTED",
+  TWO_COPIES: "RENDERER_CANVAS:TWO_COPIES",
 } as const;
 
 export type RendererCanvasErrorCode =
@@ -14,6 +15,8 @@ const HINTS: Record<RendererCanvasErrorCode, string> = {
     "Run in a browser that draws in 2D on a canvas, and close the pages that hold many canvases.",
   "RENDERER_CANVAS:NOT_MOUNTED":
     "Read it while the engine runs with the plugin. If it does, the mount failed: see engine.errors.",
+  "RENDERER_CANVAS:TWO_COPIES":
+    "Keep one copy: run `pnpm why @gwenjs/renderer-canvas`, and give the same version to all.",
 };
 
 /** Error of `@gwenjs/renderer-canvas`. Its `code` starts with `RENDERER_CANVAS:`. */

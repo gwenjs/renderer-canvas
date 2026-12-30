@@ -14,6 +14,12 @@ Utilisez un navigateur qui dessine en 2D sur un canvas, et fermez les pages qui 
 
 Lisez le canvas pendant que le moteur tourne avec le plugin. Si c'est le cas, le montage a échoué : regardez `engine.errors`.
 
+### RENDERER_CANVAS:TWO_COPIES {#renderer-canvas-two-copies}
+
+Le jeu a deux copies du paquet : le plugin vient de l'une, l'élément de l'autre. Il ne serait pas dessiné.
+
+Lancez `pnpm why @gwenjs/renderer-canvas`, et donnez la même version à tous ceux qui le demandent.
+
 ## Autres erreurs possibles
 
 - `APP:CONFIG_INVALID` au build, `CORE:PLUGIN_OPTIONS_INVALID` avec `engine.use()` : `order` n'est pas un nombre entier de 32 bits.
