@@ -37,6 +37,7 @@ function useLook<L extends VisualStyle>(
   }
   const scope = getCurrentScope();
   let now = copy(look);
+  let ended = false;
   /** In its pool. `state` says it here, for a hot reload, and not under a modal: see `onDisable`. */
   let parked = scope?.state === "dormant";
   const drawing: Drawing = {
@@ -47,6 +48,12 @@ function useLook<L extends VisualStyle>(
     shown: false,
     opacity: 1,
     paint: (context) => paint(context, now),
+    end() {
+      if (ended) return;
+      ended = true;
+      looks.drop(drawing);
+      looks.poses.release(drawing.ref);
+    },
   };
   const write = (): void => {
     const { visible = true, order = 0, opacity = 1 } = now;
@@ -59,10 +66,7 @@ function useLook<L extends VisualStyle>(
   };
   write();
   looks.add(drawing);
-  onCleanup(() => {
-    looks.drop(drawing);
-    looks.poses.release(drawing.ref);
-  });
+  onCleanup(drawing.end);
   const park = (value: boolean): void => {
     parked = value;
     write();
