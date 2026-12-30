@@ -42,6 +42,7 @@ export const Gallery = defineScene("gallery", () => {
   const looks = useActor(Look);
   useHudText("score", "top-left").set("SCORE   12\nBEST   340");
   useHudText("time", "top-right").set("TIME 99");
+  useHudText("lap", "top-right").set("2/3");
   onPreload(() => Promise.all([preloadImage(image), preloadImage(noise)]));
   onEnter(() => {
     LOOKS.forEach((look, i) =>
