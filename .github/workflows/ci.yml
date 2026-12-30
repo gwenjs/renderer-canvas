@@ -23,9 +23,6 @@ jobs:
   conformance:
     name: conformance
     uses: gwenjs/gwen/.github/workflows/plugin-conformance.yml@v1-alpha
-    with:
-      # In devDependencies, and not in the stack.
-      publish: cli
 
   # The pixels of a built game.
   e2e:
@@ -68,6 +65,8 @@ jobs:
       - name: Install the stack, build, run the Chromium specs
         run: |
           # Not the checkout: a stale .npmrc in the working directory breaks npm publish.
+          # The drawing suite needs the CLI. It is not in package.json: each repository that installs this one
+          # from the throw-away registry would have to publish it first.
           cd "$RUNNER_TEMP"
           node "$GITHUB_WORKSPACE/.gwen-stack/scripts/stack/registry.mjs" run \
             --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE" \
@@ -76,6 +75,7 @@ jobs:
             --cmd "pnpm build" \
             --cmd "pnpm exec playwright install --with-deps chromium" \
             --cmd "pnpm test:e2e" \
+            --cmd "pnpm add -D @gwenjs/cli" \
             --cmd "pnpm test:drawing" \
             --cmd "pnpm add -D @gwenjs/renderer-html@*" \
             --cmd "pnpm bench"
