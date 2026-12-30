@@ -14,4 +14,4 @@ Work in progress: nothing is published yet, and it draws boxes and pictures only
 
 The framework is not on npm: install it from a green run of gwenjs/gwen, as [the README of @gwenjs/sprite](https://github.com/gwenjs/sprite/blob/integration/hooks/README.md#work-on-the-package) says.
 Then `pnpm build`, `pnpm lint`, `pnpm format:check` and `pnpm test`: the tests read `dist`, so build first.
-`pnpm test:e2e` reads the pixels of a built game in Chromium. `pnpm docs:dev` shows the docs.
+`pnpm test:e2e` reads the pixels of a built game in Chromium. `pnpm test:family` compares them with those of `@gwenjs/renderer-html`, which is not a dependency: add it first, as the CI does. `pnpm docs:dev` shows the docs.
