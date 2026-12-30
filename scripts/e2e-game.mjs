@@ -1,51 +1,55 @@
 #!/usr/bin/env node
 /**
- * Build one fixture game with the real gwen() plugin, then serve the production build.
+ * Serve one fixture game with the real gwen() plugin: its production build, or with `dev` the
+ * server that `gwen dev` starts.
  *
- *   node scripts/e2e-game.mjs <fixture> <port>
+ *   node scripts/e2e-game.mjs <fixture> <port> [dev]
  *
- * The Playwright config starts it as a web server. Run `pnpm build` first: the app installs the
- * built module, like a game that depends on the package.
+ * The Playwright config starts it as a web server. Run `pnpm build` first: the game installs the
+ * built package. It is copied out of this repository: a file of this folder that imports
+ * `@gwenjs/renderer-canvas/visual` gets the one of the folder, not the one that is installed.
  */
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gwen } from "@gwenjs/vite";
-import { build, preview } from "vite";
+import { build, createServer, preview } from "vite";
 
 const root = resolve(import.meta.dirname, "..");
-const [fixture, port] = process.argv.slice(2);
-const appRoot = resolve(root, "fixtures", fixture);
-const out = mkdtempSync(join(tmpdir(), "renderer-canvas-e2e-"));
-// The module is resolved from the app root like an installed package: link this package there.
-const link = join(appRoot, "node_modules/@gwenjs/renderer-canvas");
-try {
-  mkdirSync(join(appRoot, "node_modules/@gwenjs"), { recursive: true });
-  rmSync(link, { force: true });
-  symlinkSync(root, link, "dir");
-  await build({
-    root: appRoot,
-    configFile: false,
-    plugins: gwen({ root: appRoot }),
-    logLevel: "warn",
-    mode: "production",
-    build: { outDir: out, emptyOutDir: true },
-  });
-} finally {
-  rmSync(join(appRoot, "node_modules"), { recursive: true, force: true });
-  rmSync(join(appRoot, ".gwen"), { recursive: true, force: true });
+const [fixture, port, dev] = process.argv.slice(2);
+const app = realpathSync(mkdtempSync(join(tmpdir(), "renderer-canvas-e2e-")));
+const installed = join(app, "node_modules/@gwenjs");
+cpSync(join(root, "fixtures", fixture), app, { recursive: true });
+mkdirSync(installed, { recursive: true });
+for (const name of readdirSync(join(root, "node_modules/@gwenjs"))) {
+  symlinkSync(realpathSync(join(root, "node_modules/@gwenjs", name)), join(installed, name), "dir");
+}
+for (const file of ["package.json", "dist"]) {
+  cpSync(join(root, file), join(installed, "renderer-canvas", file), { recursive: true });
 }
 
-const server = await preview({
-  root: appRoot,
-  configFile: false,
-  build: { outDir: out },
-  preview: { host: "127.0.0.1", port: Number(port), strictPort: true },
-});
+const base = { root: app, configFile: false, plugins: gwen({ root: app }) };
+const listen = { host: "127.0.0.1", port: Number(port), strictPort: true };
+let server;
+if (dev === "dev") {
+  server = await createServer({ ...base, server: { ...listen, fs: { allow: [app, root] } } });
+  await server.listen();
+} else {
+  await build({ ...base, logLevel: "warn", mode: "production" });
+  server = await preview({ root: app, configFile: false, preview: listen });
+}
 server.printUrls();
 const stop = () => {
-  server.httpServer.close();
-  rmSync(out, { recursive: true, force: true });
+  server.httpServer?.close();
+  rmSync(app, { recursive: true, force: true });
   process.exit(0);
 };
 process.on("SIGTERM", stop);

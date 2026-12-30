@@ -54,6 +54,20 @@ it("with no CanvasRendererPlugin, throws CORE:PLUGIN_NOT_FOUND that names render
   );
 });
 
+it("a look of another copy of the package is an error that says it, not an empty picture", async () => {
+  const { engine } = await openGame();
+  vi.resetModules();
+  const copy = await import("../src/visual.js");
+  const Box = defineActor("VisualCopy", () => void copy.useBox(LOOK));
+  await engine.use(Box.plugin);
+  expect(() => engine.run(() => useActor(Box).spawn())).toThrow(
+    expect.objectContaining({
+      code: "RENDERER_CANVAS:TWO_COPIES",
+      message: expect.stringContaining("two copies of @gwenjs/renderer-canvas"),
+    }),
+  );
+});
+
 it("a colour that is not #rgb or #rrggbb throws at the call and at set, and set changes nothing", async () => {
   const { boxes, spawn, frame } = await openGame();
   const refused = expect.objectContaining({

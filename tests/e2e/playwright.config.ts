@@ -8,18 +8,22 @@ export default defineConfig({
   outputDir: path.join(root, "test-results"),
   testMatch: "**/*.pw.ts",
   retries: 0,
-  workers: 1,
+  fullyParallel: true,
+  workers: 4,
   reporter: [["list"]],
   use: { baseURL: "http://127.0.0.1:4190", browserName: "chromium", trace: "retain-on-failure" },
-  // The empty game on the base URL, then the board of looks.
+  // The empty game on the base URL, the board of looks, then a game on the server of `gwen dev`.
   webServer: [
     { fixture: "app-empty", port: 4190 },
     { fixture: "app-board", port: 4191 },
+    { fixture: "app-linked", port: "4194 dev" },
   ].map(({ fixture, port }) => ({
     command: `node scripts/e2e-game.mjs ${fixture} ${port}`,
     cwd: root,
-    url: `http://127.0.0.1:${port}/`,
+    url: `http://127.0.0.1:${Number.parseInt(`${port}`, 10)}/`,
     timeout: 120_000,
+    // A game is a copy in a temporary folder: let it take the folder away.
+    gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
     reuseExistingServer: false,
   })),
 });
