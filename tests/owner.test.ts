@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /** A text and a box whose owner the game pauses: neither shows. */
-import { defineActor, useActor } from "#gwen/actor";
+import { defineActor, defineActorPool, onReset, useActor, useActorPool } from "#gwen/actor";
 import { defineScene, useSystem } from "#gwen/scene";
 import { defineSystem } from "#gwen/system";
 import { hotReplaceActor, startScenes } from "@gwenjs/core/testing";
@@ -86,4 +86,24 @@ it("an actor reloaded while it is paused stays hidden, then shows when it goes o
   expect(await seen()).toEqual([0, 0]);
   scope().resume();
   expect(await seen()).toEqual([1, 1]);
+});
+
+it("an actor that pauses itself when its pool gives it again stays hidden", async () => {
+  const { engine, seen } = await openGame();
+  const Shy = defineActor("OwnerShy", () => {
+    const scope = getCurrentScope();
+    onReset(() => scope?.pause());
+    useHudText("score", "top-left").set("1");
+    useBox({ w: 10, h: 10, color: "#fff" });
+  });
+  const Pool = defineActorPool(Shy, { size: 1 });
+  await engine.use(Shy.plugin);
+  await engine.use(Pool.plugin);
+  const pool = engine.run(() => useActorPool(Pool));
+  const id = pool.acquire();
+  expect(await seen()).toEqual([1, 1]);
+  pool.release(id);
+  expect(await seen()).toEqual([0, 0]);
+  pool.acquire();
+  expect(await seen()).toEqual([0, 0]);
 });
