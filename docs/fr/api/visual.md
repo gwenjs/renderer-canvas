@@ -1,0 +1,64 @@
+# useBox(), useImage() et preloadImage()
+
+L'apparence d'un acteur : une boîte d'une couleur, ou une image. Importez-les de `#gwen/visual`, et appelez `useBox` et `useImage` dans la factory de l'acteur. Un acteur peut avoir plusieurs apparences.
+
+```ts
+import { defineActor, useTransform } from "@gwenjs/core/actor";
+import { defineScene, onPreload } from "@gwenjs/core/scene";
+import { preloadImage, useBox, useImage } from "#gwen/visual";
+
+const sheet = { kind: "image", key: "hero", url: "/hero.png" } as const;
+
+export const Hero = defineActor("Hero", () => {
+  useTransform();
+  useBox({ w: 20, h: 6, color: "#000", round: true, opacity: 0.3 });
+  const body = useImage({ image: sheet, frame: [0, 0, 16, 24], h: 48, anchor: [0.5, 1], pixelated: true });
+  return { turn: (left: boolean) => body.set({ flipX: left }) };
+});
+
+export const Level = defineScene("Level", () => {
+  onPreload(() => preloadImage(sheet));
+});
+```
+
+Les deux rendent un objet dont `set` change les champs que vous donnez, et garde les autres. Ici, l'ombre est aux pieds : le point de l'acteur est le milieu du bas de l'image.
+
+## Les champs communs
+
+| Champ | Par défaut | Sens |
+|---|---|---|
+| `w`, `h` | voir plus bas | La taille en unités du monde : une unité est un pixel CSS au zoom 1 |
+| `anchor` | `[0.5, 0.5]` | Le point de l'apparence posé sur l'acteur : `[0, 0]` est son coin en haut à gauche, `[1, 1]` celui en bas à droite. Il peut être en dehors |
+| `order` | `0` | Un plus grand est devant, et 0.5 va entre 0 et 1. À égalité, c'est l'apparence créée en dernier |
+| `opacity` | `1` | De 0 à 1 |
+| `visible` | `true` | `false` cache l'apparence |
+
+## Les champs de useBox()
+
+`w`, `h` et `color` sont obligatoires. `color` est `#rgb` ou `#rrggbb`. `round: true` dessine l'ellipse de la boîte.
+
+## Les champs de useImage()
+
+Seul `image` est obligatoire.
+
+| Champ | Par défaut | Sens |
+|---|---|---|
+| `image` | | Le fichier, à son `url`. `key` est un nom pour le jeu : il ne change rien ici |
+| `frame` | le fichier | `[x, y, w, h]` : la partie à dessiner, en pixels du fichier |
+| `repeat` | aucun | `[w, h]` en unités du monde : remplit l'apparence de copies de cette taille, depuis son coin en haut à gauche. Un `flip` les retourne toutes ensemble |
+| `flipX`, `flipY` | `false` | Retourne l'image. Sa boîte ne bouge pas |
+| `tint` | aucun | `#rgb` ou `#rrggbb` : multiplie les couleurs. `undefined` l'enlève |
+| `pixelated` | `false` | Garde des pixels nets. Un `set` de ce champ ne fait rien |
+
+Sans `w` ni `h`, la taille est celle de la `frame`, ou du fichier : une unité pour un pixel. Avec un des deux, l'autre garde les proportions. Avec `repeat`, une taille que vous ne donnez pas est celle d'une copie. Un `set` de `w`, `h`, `frame`, `repeat` ou `image` recalcule une taille que vous n'avez jamais donnée. Une taille de 0 ou moins ne dessine rien.
+
+## Règles
+
+- Une apparence suit son acteur : sa place, sa rotation et son échelle. Un acteur sans transform 2D est en (0, 0).
+- Une apparence est cachée quand son acteur attend dans son pool, quand le jeu le met en pause et quand sa scène dort. Sous une scène modale, elle est encore dessinée. Une apparence part avec son acteur.
+- Chaque viewport montre le jeu avec sa propre caméra. Dans un viewport sans caméra, ou avec une caméra en perspective, (0, 0) est le milieu du viewport.
+- Rien n'est dessiné avant que le fichier soit là. `preloadImage` donne une promesse qui se termine quand il l'est, ou qui rejette avec `RENDERER:IMAGE_LOAD_FAILED`.
+- Rendez-la depuis `onPreload`, et la scène a ses images dès son premier affichage. Si un fichier n'est pas là, la scène ne s'ouvre pas : le jeu reste sur la scène en cours, avec `CORE:SCENE_PRELOAD_FAILED`. Pour la première scène, le jeu ne démarre pas. Sans préchargement, la scène s'ouvre, cette apparence n'est pas dessinée, et l'erreur est sur `engine.errors`.
+- Un fichier d'une autre origine a besoin de l'en-tête `Access-Control-Allow-Origin`.
+- Un `tint`, une `frame` qui se répète et une `frame` sans `pixelated` gardent chacun une copie de leur partie en mémoire. Les apparences qui ont la même partie et la même teinte la partagent, et elle est libérée avec la dernière.
+- En développement, une couleur qui n'est ni `#rgb` ni `#rrggbb` lance `RENDERER:COLOR_INVALID`. Les autres erreurs sont dans [Erreurs](./errors.md).

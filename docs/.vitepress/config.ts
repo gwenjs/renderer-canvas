@@ -5,7 +5,40 @@ export default defineConfig({
   description: "Canvas 2D renderer for the GWEN game framework",
   base: "/renderer-canvas/",
   locales: {
-    root: { label: "English", lang: "en" },
-    fr: { label: "Français", lang: "fr", link: "/fr/" },
+    root: {
+      label: "English",
+      lang: "en",
+      themeConfig: {
+        sidebar: [
+          { text: "Guide", items: [{ text: "Draw a game on a canvas", link: "/" }] },
+          {
+            text: "API",
+            items: [
+              { text: "useBox() and useImage()", link: "/api/visual" },
+              { text: "useHudText()", link: "/api/hud" },
+              { text: "Errors", link: "/api/errors" },
+            ],
+          },
+        ],
+      },
+    },
+    fr: {
+      label: "Français",
+      lang: "fr",
+      link: "/fr/",
+      themeConfig: {
+        sidebar: [
+          { text: "Guide", items: [{ text: "Dessiner un jeu sur un canvas", link: "/fr/" }] },
+          {
+            text: "API",
+            items: [
+              { text: "useBox() et useImage()", link: "/fr/api/visual" },
+              { text: "useHudText()", link: "/fr/api/hud" },
+              { text: "Erreurs", link: "/fr/api/errors" },
+            ],
+          },
+        ],
+      },
+    },
   },
 });

@@ -26,7 +26,7 @@ Appelez-la dans la factory d'un acteur, d'un système ou d'une scène : `useHudT
 
 Les textes ne sont pas dessinés sur le canvas : ce sont des éléments de la page, dans une couche au-dessus. Donc :
 
-- **Un texte est toujours devant les images du jeu.** Aucun `order` d'un élément dessiné ne met une image devant lui.
+- **Un texte est toujours devant les images du jeu.** Aucun `order` d'une apparence ne met une image devant lui.
 - Un lecteur d'écran trouve les textes, et les lit tels qu'ils sont quand il y arrive. Il n'est pas averti de chaque changement.
 - Un clic sur un texte va au jeu qui est dessous. Une capture du canvas seul, avec `toDataURL`, n'a aucun texte.
 

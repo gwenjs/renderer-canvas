@@ -10,7 +10,7 @@ Utilisez un navigateur qui dessine en 2D sur un canvas, et fermez les pages qui 
 
 ### RENDERER_CANVAS:LOOK_NOT_DRAWN {#renderer-canvas-look-not-drawn}
 
-Le navigateur refuse de dessiner un élément : son fichier est cassé depuis son chargement, ou une partie est trop grande pour un canvas. L'erreur est sur `engine.errors`, une fois par élément, avec sa `cause`. Les autres sont dessinés. Un `set` essaie de nouveau : donnez une autre image, ou une partie plus petite.
+Le navigateur refuse de dessiner une apparence : son fichier est cassé depuis son chargement, ou une partie est trop grande pour un canvas. L'erreur est sur `engine.errors`, une fois par apparence, avec sa `cause`. Les autres sont dessinées. Un `set` essaie de nouveau : donnez une autre image, ou une partie plus petite.
 
 ### RENDERER_CANVAS:NOT_MOUNTED {#renderer-canvas-not-mounted}
 
@@ -20,13 +20,17 @@ Lisez le canvas pendant que le moteur tourne avec le plugin. Si c'est le cas, le
 
 ### RENDERER_CANVAS:TWO_COPIES {#renderer-canvas-two-copies}
 
-Le jeu a deux copies du paquet : le plugin vient de l'une, l'élément ou le texte de l'autre. Il ne s'afficherait pas. Un test qui donne son propre service `renderer:canvas` reçoit aussi cette erreur.
+Le jeu a deux copies du paquet : le plugin vient de l'une, l'apparence ou le texte de l'autre. Rien ne s'afficherait. Un test qui donne son propre service `renderer:canvas` reçoit aussi cette erreur.
 
 Lancez `npm ls @gwenjs/renderer-canvas` (ou `pnpm why`, `yarn why`), et donnez la même version à tous ceux qui le demandent.
 
 ## Autres erreurs possibles
 
+- `CORE:OUTSIDE_ACTOR_CONTEXT` : `useBox` ou `useImage` a été appelée hors de la factory d'un acteur.
 - `CORE:OUTSIDE_CLEANUP_CONTEXT` : `useHudText` a été appelée hors de la factory d'un acteur, d'un système ou d'une scène.
+- `CORE:OUTSIDE_ENGINE_CONTEXT` : `preloadImage` a été appelée là où il n'y a pas de moteur. Appelez-la dans la fonction donnée à `onPreload` elle-même.
+- `VITE:CONTRACT_ENTRY_MISSING` au build : le module n'est pas dans `gwen.config.ts`.
+- `CORE:PLUGIN_NOT_FOUND` dans un test : le moteur n'a pas de moteur de rendu. Installez `CanvasRendererPlugin()` avec `engine.use()`.
 - `APP:CONFIG_INVALID` au build, `CORE:PLUGIN_OPTIONS_INVALID` avec `engine.use()` : `order` n'est pas un nombre entier de -2147483648 à 2147483646.
 - `RENDERER:IMAGE_LOAD_FAILED` : un fichier n'est pas là. Elle arrive sur `engine.errors`, une fois par demande, et `preloadImage` rejette avec elle.
 - `RENDERER:LAYER_ORDER_CONFLICT` : un autre moteur de rendu a le même `order`.
