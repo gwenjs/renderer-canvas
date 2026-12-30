@@ -24,7 +24,7 @@ export default defineConfig({
 
 ```ts
 import { defineActor, useTransform } from "@gwenjs/core/actor";
-import { useBox } from "@gwenjs/renderer-canvas/visual";
+import { useBox } from "#gwen/visual";
 
 export const Hero = defineActor("Hero", () => {
   const transform = useTransform();
@@ -33,13 +33,13 @@ export const Hero = defineActor("Hero", () => {
 });
 ```
 
-La boîte suit l'acteur : sa place, sa rotation et son échelle. y va vers le bas, une unité est un pixel CSS au zoom 1, et `anchor` est le point de la boîte posé sur l'acteur. Un `order` plus grand est devant ; à égalité, c'est la dernière boîte créée. Sans caméra, ou avec une caméra en perspective, (0, 0) est le milieu de l'écran. `#gwen/visual` ne mène pas encore ici. Importez `useBox` depuis ce paquet.
+La boîte suit l'acteur : sa place, sa rotation et son échelle. y va vers le bas, une unité est un pixel CSS au zoom 1, et `anchor` est le point de la boîte posé sur l'acteur. Un `order` plus grand est devant ; à égalité, c'est la dernière boîte créée. Sans caméra, ou avec une caméra en perspective, (0, 0) est le milieu de l'écran. Le build relie `#gwen/visual` à ce paquet. Si un autre moteur de rendu du jeu l'a aussi, choisissez avec `contracts: { visual: "@gwenjs/renderer-canvas" }` dans la config.
 
 ## Dessiner une image
 
 ```ts
 import { defineActor, useTransform } from "@gwenjs/core/actor";
-import { useImage } from "@gwenjs/renderer-canvas/visual";
+import { useImage } from "#gwen/visual";
 
 export const Knight = defineActor("Knight", () => {
   useTransform();
