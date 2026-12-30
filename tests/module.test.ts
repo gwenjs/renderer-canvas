@@ -43,6 +43,10 @@ it("installs the plugin of the package, with the options of the game", async () 
   ]);
 });
 
+it("is what #gwen/visual leads to", () => {
+  expect(rendererCanvas.implements).toEqual({ visual: "@gwenjs/renderer-canvas/visual" });
+});
+
 it("a wrong option is found at the build", () => {
   expect(rendererCanvas.validate?.({ order: 0.5 })).toEqual([
     {
