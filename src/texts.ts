@@ -7,7 +7,7 @@ export interface Texts {
   mount(root: HTMLElement): void;
   /** An empty text under the ones of its corner. */
   add(name: string, corner: Corner): HTMLElement;
-  /** The renderer ends. An actor outside of a scene has no end of its own when the engine stops. */
+  /** The renderer ends. After an `unuse`, its actors live on: take their texts out of the page. */
   end(): void;
 }
 

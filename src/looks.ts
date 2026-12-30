@@ -37,7 +37,7 @@ export interface Looks {
   /** The order of a look changed. */
   sort(): void;
   draw(context: CanvasRenderingContext2D, views: readonly RenderView[], game: PixelSize): void;
-  /** The renderer ends. An actor outside of a scene has no end of its own when the engine stops. */
+  /** The renderer ends. After an `unuse`, its actors live on: give back what their looks hold. */
   end(): void;
 }
 
