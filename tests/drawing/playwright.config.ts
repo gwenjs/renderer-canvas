@@ -1,13 +1,12 @@
 import { defineConfig } from "@playwright/test";
 
-const url = "http://localhost:4173";
-
 export default defineConfig({
   testMatch: "*.pw.ts",
-  use: { baseURL: url },
+  use: { baseURL: "http://127.0.0.1:4197" },
   webServer: {
     command:
-      "../../node_modules/.bin/gwen build && ../../node_modules/.bin/gwen preview --port 4173",
-    url,
+      "../../node_modules/.bin/gwen build && ../../node_modules/.bin/gwen preview --port 4197",
+    // Not `url`: any program that answers there during the build would count as this one.
+    wait: { stdout: /Preview ready at/ },
   },
 });

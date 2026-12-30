@@ -51,3 +51,5 @@ if (dev === "dev") {
   server = await preview({ root: app, configFile: false, preview: listen });
 }
 server.printUrls();
+// The Playwright config waits for this line.
+console.log("The game is ready");

@@ -26,9 +26,8 @@ export default defineConfig({
     command: `node scripts/e2e-game.mjs app-crowd ${port}`,
     cwd: path.resolve(import.meta.dirname, "../.."),
     env: { VISUAL },
-    url: `http://127.0.0.1:${port}/`,
+    wait: { stdout: /The game is ready/ },
     timeout: 120_000,
     gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
-    reuseExistingServer: false,
   })),
 });
