@@ -25,8 +25,8 @@ export function createCanvasService(order: number, engine: LookSource): CanvasRe
           "CanvasRendererPlugin",
         );
       }
-      // The `inset: 0` of the host does not stretch a canvas.
-      canvas.style.cssText = "width: 100%; height: 100%";
+      // The box is the one that gwen gives: a common style of a page on `canvas` moves or cuts it.
+      canvas.style.cssText = "margin: 0; max-width: none; max-height: none; transform: none";
       container.appendChild(canvas);
       context = found;
       texts.mount(container);
@@ -44,6 +44,9 @@ export function createCanvasService(order: number, engine: LookSource): CanvasRe
       const { canvas } = context;
       // One pixel of the canvas for each pixel of the screen.
       const [width, height] = [Math.round(cssWidth * density), Math.round(cssHeight * density)];
+      // Not `100%`: a page that you write can give no height to the root of the game.
+      canvas.style.width = `${cssWidth}px`;
+      canvas.style.height = `${cssHeight}px`;
       // A write erases the picture, and the host says a size again after the frame is drawn.
       if (canvas.width === width && canvas.height === height) return;
       canvas.width = width;

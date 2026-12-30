@@ -70,6 +70,6 @@ Prenez ce paquet pour un jeu où beaucoup d'images bougent. Gardez `@gwenjs/rend
 
 ## Le canvas
 
-- Le canvas remplit le conteneur du jeu. Il a un pixel pour chaque pixel de l'écran : il est net sur un écran dense, et il suit un redimensionnement. Dans une page que vous écrivez, donnez à `html` et `body` une `height` de `100%` et une `margin` de `0` : avec une marge, le canvas est mis à l'échelle, et n'est pas net.
+- Le canvas a la taille du conteneur du jeu. Il a un pixel pour chaque pixel de l'écran : il est net sur un écran dense, et il suit un redimensionnement. Pour donner une taille ou une place au jeu, stylez son conteneur : un style sur `canvas` ne le fait pas. Une page que vous écrivez n'a pas besoin de `height` sur `body`. Si `body` n'en a pas mais a une marge, comme sans aucun CSS, la page défile : écrivez `body { margin: 0 }`. Sur un écran dont la densité n'est pas un nombre entier, comme 1,25 ou 1,5, un jeu qui ne commence pas au bord de la fenêtre peut être légèrement flou.
 - Il est transparent là où rien n'est dessiné : on voit la page derrière lui. Donnez un `background` à la page en CSS.
 - Il quitte la page avec le moteur. Ce qui peut échouer est dans [Erreurs](./api/errors.md).
