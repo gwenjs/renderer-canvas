@@ -7,7 +7,7 @@ export interface Texts {
   mount(root: HTMLElement): void;
   /** An empty text under the ones of its corner. */
   add(name: string, corner: Corner): HTMLElement;
-  /** The renderer ends. After an `unuse`, its actors live on: take their texts out of the page. */
+  /** The renderer ends. After an `unuse`, the owners of the texts live on: take the texts out of the page. */
   end(): void;
 }
 
