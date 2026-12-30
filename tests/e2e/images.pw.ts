@@ -132,6 +132,8 @@ declare global {
   interface Window {
     /** The pixels of each canvas, but the one of the renderer, that still has memory. */
     boardCopies?: () => number[];
+    /** How many patterns are not collected. */
+    boardPatterns?: () => number;
     /** The browser refuses to draw a loaded file from now on. */
     boardBreak?: (name: string) => Promise<void>;
     /** The number of the frame of each draw, counted on the page. */
@@ -562,6 +564,29 @@ test("a look that draws nothing any more holds no copy", async ({ page }) => {
   expect(await copies(page)).toEqual([800]);
   await call(page, "changeImage", id, 0, { image: art("none.png") });
   expect(await copies(page)).toEqual([]);
+});
+
+test("a picture that repeats, then draws nothing, holds no pattern", async ({ page }) => {
+  await page.evaluate(() => {
+    const patterns: WeakRef<CanvasPattern>[] = [];
+    const { createPattern } = CanvasRenderingContext2D.prototype;
+    CanvasRenderingContext2D.prototype.createPattern = function make(...given) {
+      const made = createPattern.apply(this, given);
+      if (made !== null) patterns.push(new WeakRef(made));
+      return made;
+    };
+    window.boardPatterns = () => patterns.filter((one) => one.deref() !== undefined).length;
+  });
+  const browser = await page.context().newCDPSession(page);
+  /** How many patterns something still holds. */
+  const held = async () => {
+    await browser.send("HeapProfiler.collectGarbage");
+    return page.evaluate(() => window.boardPatterns?.());
+  };
+  const id = await add(page, { images: [{ image: SHEET, w: 80, repeat: [40, 20] }] });
+  expect(await held()).toBe(1);
+  await call(page, "changeImage", id, 0, { w: 0 });
+  expect(await held()).toBe(0);
 });
 
 test("a clear part with a tint draws nothing", async ({ page }) => {
