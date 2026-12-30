@@ -261,6 +261,20 @@ test("an actor whose place is NaN is not drawn, and never at the place of the ac
   ).toEqual([GREEN, BACK]);
 });
 
+test("a camera whose place is NaN shows nothing, not a box in the corner, and the next one shows the game", async ({
+  page,
+}) => {
+  await add(page, { looks: [{ w: 40, h: 40, color: RED }] });
+  const at = [
+    [-635, -355],
+    [0, 0],
+  ] as const;
+  await call(page, "look", Number.NaN);
+  expect(await colours(page, at)).toEqual([BACK, BACK]);
+  await call(page, "look", 0);
+  expect(await colours(page, at)).toEqual([BACK, RED]);
+});
+
 test("a new actor is never drawn before it has a place", async ({ page }) => {
   // A picture of the page comes too late: read the middle of the canvas at the end of each frame.
   const seen = page.evaluate(async () => {
