@@ -18,5 +18,16 @@
     "types": [
       "CanvasRendererOptions"
     ]
+  },
+  "./visual": {
+    "values": [
+      "useBox"
+    ],
+    "types": [
+      "BoxLook",
+      "HexColor",
+      "VisualHandle",
+      "VisualStyle"
+    ]
   }
 }

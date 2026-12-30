@@ -11,6 +11,7 @@ export default defineConfig({
       entry: {
         index: resolve(import.meta.dirname, "src/index.ts"),
         module: resolve(import.meta.dirname, "src/module.ts"),
+        visual: resolve(import.meta.dirname, "src/visual.ts"),
       },
       formats: ["es"],
       fileName: (_format, entryName) => `${entryName}.js`,
