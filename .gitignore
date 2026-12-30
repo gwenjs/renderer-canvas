@@ -6,6 +6,6 @@ coverage/
 # Written by the stack harness: the address of a throw-away registry.
 .npmrc
 /.games-*/
-/test-results/
+test-results/
 docs/.vitepress/dist/
 docs/.vitepress/cache/

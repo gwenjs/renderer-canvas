@@ -1,18 +1,18 @@
 import path from "node:path";
 import { defineConfig } from "@playwright/test";
-import family from "../family/playwright.config.js";
+import e2e from "../e2e/playwright.config.js";
 
 /**
- * `pnpm bench`: what a frame costs, in work, in time and in memory. A limit compares two values of one run. Like
- * `pnpm test:family`, it needs `@gwenjs/renderer-html`. The browser draws with the processor, as on the
- * CI. `BENCH_CHANNEL=chromium pnpm bench` takes the whole Chromium, which draws with the graphics card.
+ * `pnpm bench`: what a frame costs, in work, in time and in memory. A limit compares two values of one run. It
+ * needs `@gwenjs/renderer-html`. That one is not on npm for this framework: the CI builds it from its
+ * repository and adds it before this suite. The browser draws with the processor, as on the CI. `BENCH_CHANNEL=chromium pnpm bench` takes the whole Chromium, which draws with the graphics card.
  */
 export default defineConfig({
-  ...family,
+  ...e2e,
   testDir: ".",
   timeout: 300_000,
   use: {
-    ...family.use,
+    ...e2e.use,
     // It takes pictures of the page while the clock runs.
     trace: "off",
     channel: process.env.BENCH_CHANNEL,

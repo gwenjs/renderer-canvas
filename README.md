@@ -15,4 +15,4 @@ Work in progress: nothing is published yet. The plan is in [gwenjs/gwen#2056](ht
 
 The framework is not on npm: install it from a green run of gwenjs/gwen, as [the README of @gwenjs/sprite](https://github.com/gwenjs/sprite/blob/integration/hooks/README.md#work-on-the-package) says.
 Then `pnpm build`, `pnpm lint`, `pnpm format:check` and `pnpm test`: the tests read `dist`, so build first.
-`pnpm test:e2e` reads the pixels of a built game in Chromium. `pnpm test:family` compares them with those of `@gwenjs/renderer-html`, which is not a dependency: add it first, as the CI does. `pnpm bench` needs it too: it measures a frame of 1,000 moving pictures on both, and what the draw loop allocates. `pnpm docs:dev` shows the docs.
+`pnpm test:e2e` reads the pixels of a built game in Chromium. `pnpm test:drawing` runs the drawing suite that all the renderers of GWEN share. `pnpm bench` needs `@gwenjs/renderer-html`, which is not a dependency: add it first, as the CI does. It measures a frame of 1,000 moving pictures on both, and what the draw loop allocates. `pnpm docs:dev` shows the docs.
