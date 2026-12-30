@@ -206,6 +206,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
       if (from === undefined) return;
       if (now.repeat === undefined) {
         context.drawImage(from, sx, sy, sw, sh, left, top, width, height);
+        context.drawImage(from, sx, sy, sw, sh, left, top, width, height);
         return;
       }
       if (tiles === undefined) {
