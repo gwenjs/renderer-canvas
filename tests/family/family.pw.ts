@@ -1,4 +1,4 @@
-/** One game that imports `#gwen/visual`, drawn by this package and by `@gwenjs/renderer-html`. */
+/** One game that imports `#gwen/visual` and `#gwen/hud`, drawn by this package and by `@gwenjs/renderer-html`. */
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { png } from "../support/png.js";
@@ -28,6 +28,7 @@ async function drawnBy(page: Page, port: number) {
   await page.goto(`http://127.0.0.1:${port}/`);
   // The last look of the game.
   await expect.poll(() => colours(page, [[-150, 100]])).not.toEqual([BACK]);
+  await expect(page.locator("[data-gwen-hud]"), "the texts of the game").toHaveCount(2);
   await frames(page, 6);
   const onCanvas = await page.locator("canvas").evaluate((canvas) => {
     if (!(canvas instanceof HTMLCanvasElement)) throw new Error("no canvas");

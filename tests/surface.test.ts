@@ -53,13 +53,13 @@ it("order is the place of the canvas among the layers, 0 by default", async () =
   expect([await orderOf(), await orderOf({ order: -3 })]).toEqual(["0", "-3"]);
 });
 
-it.each([2 ** 31 - 1, -(2 ** 31)])("order %s is accepted", async (order) => {
+it.each([2 ** 31 - 2, -(2 ** 31)])("order %s is accepted", async (order) => {
   const { engine } = await openHost();
   await engine.use(CanvasRendererPlugin({ order }));
   expect(engine.inject("renderer:canvas").layers.world?.order).toBe(order);
 });
 
-it.each([0.5, Number.NaN, 2 ** 31, -(2 ** 31) - 1])("order %s is refused", async (order) => {
+it.each([0.5, Number.NaN, 2 ** 31 - 1, -(2 ** 31) - 1])("order %s is refused", async (order) => {
   const { engine } = await openHost();
   await expect(engine.use(CanvasRendererPlugin({ order }))).rejects.toMatchObject({
     code: "CORE:PLUGIN_OPTIONS_INVALID",

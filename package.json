@@ -24,6 +24,10 @@
       "types": "./dist/module.d.ts",
       "import": "./dist/module.js"
     },
+    "./hud": {
+      "types": "./dist/hud.d.ts",
+      "import": "./dist/hud.js"
+    },
     "./visual": {
       "types": "./dist/visual.d.ts",
       "import": "./dist/visual.js"

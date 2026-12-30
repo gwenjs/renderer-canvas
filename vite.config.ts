@@ -11,6 +11,7 @@ export default defineConfig({
       entry: {
         index: resolve(import.meta.dirname, "src/index.ts"),
         module: resolve(import.meta.dirname, "src/module.ts"),
+        hud: resolve(import.meta.dirname, "src/hud.ts"),
         visual: resolve(import.meta.dirname, "src/visual.ts"),
       },
       formats: ["es"],

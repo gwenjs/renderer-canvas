@@ -11,6 +11,14 @@
       "RendererCanvasErrorCode"
     ]
   },
+  "./hud": {
+    "values": [
+      "useHudText"
+    ],
+    "types": [
+      "HudEntry"
+    ]
+  },
   "./module": {
     "values": [
       "default"

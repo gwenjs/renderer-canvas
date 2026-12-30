@@ -1,5 +1,6 @@
 import { useActor } from "#gwen/actor";
 import { defineScene, onEnter, onPreload } from "#gwen/scene";
+import { useHudText } from "#gwen/hud";
 import { preloadImage } from "#gwen/visual";
 import { Look } from "../actors/look.js";
 import type { LookProps } from "../actors/look.js";
@@ -39,6 +40,8 @@ const LOOKS: readonly Omit<LookProps, "at">[] = [
 
 export const Gallery = defineScene("gallery", () => {
   const looks = useActor(Look);
+  useHudText("score", "top-left").set("SCORE   12\nBEST   340");
+  useHudText("time", "top-right").set("TIME 99");
   onPreload(() => Promise.all([preloadImage(image), preloadImage(noise)]));
   onEnter(() => {
     LOOKS.forEach((look, i) =>
