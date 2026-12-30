@@ -15,4 +15,12 @@ Work in progress: nothing is published yet. The plan is in [gwenjs/gwen#2056](ht
 
 The framework is not on npm: install it from a green run of gwenjs/gwen, as [the README of @gwenjs/sprite](https://github.com/gwenjs/sprite/blob/integration/hooks/README.md#work-on-the-package) says.
 Then `pnpm build`, `pnpm lint`, `pnpm format:check` and `pnpm test`: the tests read `dist`, so build first.
-`pnpm test:e2e` reads the pixels of a built game in Chromium. `pnpm test:drawing` runs the drawing suite that all the renderers of GWEN share. `pnpm bench` needs `@gwenjs/renderer-html`, which is not a dependency: add it first, as the CI does. It measures a frame of 1,000 moving pictures on both, and what the draw loop allocates. `pnpm docs:dev` shows the docs.
+`pnpm test:e2e` reads the pixels of a built game in Chromium. `pnpm bench` needs `@gwenjs/renderer-html`, which is not a dependency: add it first, as the CI does. It measures a frame of 1,000 moving pictures on both, and what the draw loop allocates. `pnpm docs:dev` shows the docs.
+
+`pnpm test:drawing` runs the [drawing suite](https://github.com/gwenjs/gwen/blob/v1-alpha/docs/kit/plugin-conformance.md#drawing-suite-drawing) that all the renderers of GWEN share. It needs the latest stack and `@gwenjs/cli`, which is not in `package.json`. Take `scripts/stack` of gwenjs/gwen and the `stack-tarballs` of its latest green run, then work in a copy of this repository: `package.json` and `pnpm-lock.yaml` change there, and those changes are not to be committed.
+
+```sh
+node <gwen>/scripts/stack/registry.mjs run --out <stack-tarballs> --satellite <copy> \
+  --publish https://github.com/gwenjs/cli \
+  --cmd "pnpm build" --cmd "pnpm add -D @gwenjs/cli" --cmd "pnpm test:drawing"
+```

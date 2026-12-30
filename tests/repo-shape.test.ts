@@ -29,10 +29,10 @@ describe("repository shape", () => {
     expect(manifest).not.toHaveProperty("optionalDependencies");
   });
 
-  it("devDependencies pin every @gwenjs package to one stack version, but the CLI, which is not in the stack", () => {
+  it("devDependencies pin every @gwenjs package to one stack version", () => {
     const dev = readJson("package.json").devDependencies;
     const pins = Object.entries(isRecord(dev) ? dev : {})
-      .filter(([name]) => name.startsWith("@gwenjs/") && name !== "@gwenjs/cli")
+      .filter(([name]) => name.startsWith("@gwenjs/"))
       .map(([, version]) => String(version));
     expect(new Set(pins).size).toBe(1);
     expect(pins[0]).toMatch(STACK_PIN);
