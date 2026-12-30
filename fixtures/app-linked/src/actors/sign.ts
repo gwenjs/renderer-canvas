@@ -1,5 +1,6 @@
 import { defineActor, useTransform } from "#gwen/actor";
-import { useBox } from "@gwenjs/renderer-canvas/visual";
+// The game names no renderer: the build links the entry to the module of the config.
+import { useBox } from "#gwen/visual";
 
 export const Sign = defineActor("Sign", () => {
   useTransform().setPosition(100, 50);
