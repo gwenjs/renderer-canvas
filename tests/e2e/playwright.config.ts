@@ -8,8 +8,7 @@ export default defineConfig({
   outputDir: path.join(root, "test-results"),
   testMatch: "**/*.pw.ts",
   retries: 0,
-  fullyParallel: true,
-  workers: 4,
+  workers: 1,
   reporter: [["list"]],
   use: { baseURL: "http://127.0.0.1:4190", browserName: "chromium", trace: "retain-on-failure" },
   // The empty game on the base URL, the board of looks, then a game on the server of `gwen dev`.
