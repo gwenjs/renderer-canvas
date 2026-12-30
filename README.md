@@ -2,13 +2,13 @@
 
 A small 2D canvas renderer for the [GWEN](https://github.com/gwenjs/gwen) game framework.
 
-Work in progress: nothing is published yet, and it draws boxes only. The plan is in [gwenjs/gwen#2056](https://github.com/gwenjs/gwen/issues/2056).
+Work in progress: nothing is published yet, and it draws boxes and pictures only. The plan is in [gwenjs/gwen#2056](https://github.com/gwenjs/gwen/issues/2056).
 
 | Entry | Names |
 |---|---|
 | `@gwenjs/renderer-canvas` | `CanvasRendererPlugin`, `GwenRendererCanvasError`, `RendererCanvasErrorCodes`; types `CanvasRendererOptions`, `CanvasRendererService`, `RendererCanvasErrorCode` |
 | `@gwenjs/renderer-canvas/module` | `default`, the module to list in `gwen.config.ts`; type `CanvasRendererOptions` |
-| `@gwenjs/renderer-canvas/visual` | `useBox`; types `BoxLook`, `HexColor`, `VisualHandle`, `VisualStyle` |
+| `@gwenjs/renderer-canvas/visual` | `useBox`, `useImage`, `preloadImage`; types `AssetRef`, `BoxLook`, `HexColor`, `ImageLook`, `VisualHandle`, `VisualStyle` |
 
 ## Work on the package
 

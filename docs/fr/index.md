@@ -2,7 +2,7 @@
 
 Dessine un jeu 2D de [GWEN](https://github.com/gwenjs/gwen) sur un canvas, sans autre bibliothèque.
 
-Travail en cours : rien n'est encore sur npm, et le paquet ne dessine que des boîtes. Les images et les textes viennent ensuite : [gwenjs/gwen#2056](https://github.com/gwenjs/gwen/issues/2056).
+Travail en cours : rien n'est encore sur npm, et le paquet dessine des boîtes et des images. Les textes viennent ensuite : [gwenjs/gwen#2056](https://github.com/gwenjs/gwen/issues/2056).
 
 ## Installer le moteur de rendu
 
@@ -33,7 +33,23 @@ export const Hero = defineActor("Hero", () => {
 });
 ```
 
-La boîte suit l'acteur : sa place, sa rotation et son échelle. y va vers le bas, une unité est un pixel CSS au zoom 1, et `anchor` est le point de la boîte posé sur l'acteur. Un `order` plus grand est devant ; à égalité, c'est la dernière boîte créée. Sans caméra, ou avec une caméra en perspective, (0, 0) est le milieu de l'écran. `#gwen/visual` ne mène pas encore ici : il lui faut aussi les images. Importez `useBox` depuis ce paquet.
+La boîte suit l'acteur : sa place, sa rotation et son échelle. y va vers le bas, une unité est un pixel CSS au zoom 1, et `anchor` est le point de la boîte posé sur l'acteur. Un `order` plus grand est devant ; à égalité, c'est la dernière boîte créée. Sans caméra, ou avec une caméra en perspective, (0, 0) est le milieu de l'écran. `#gwen/visual` ne mène pas encore ici. Importez `useBox` depuis ce paquet.
+
+## Dessiner une image
+
+```ts
+import { defineActor, useTransform } from "@gwenjs/core/actor";
+import { useImage } from "@gwenjs/renderer-canvas/visual";
+
+export const Knight = defineActor("Knight", () => {
+  useTransform();
+  const image = { kind: "image", key: "hero", url: "/hero.png" } as const;
+  const body = useImage({ image, frame: [0, 0, 16, 16], w: 32, pixelated: true });
+  return { step: () => body.set({ frame: [16, 0, 16, 16] }) };
+});
+```
+
+Rien n'est dessiné avant que le fichier soit là : `preloadImage` dans `onPreload` l'attend. Un `tint`, une `frame` qui se répète et une `frame` sans `pixelated` gardent chacun une copie de leur partie en mémoire. Les éléments qui ont la même partie et la même teinte la partagent, et elle est libérée avec le dernier.
 
 ## Le canvas
 
