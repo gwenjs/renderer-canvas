@@ -93,3 +93,49 @@ export async function extent(page: Page, back: string): Promise<number[]> {
   });
   return right === 0 ? [] : [left - width / 2, top - height / 2, right - left, bottom - top];
 }
+
+/**
+ * Draw a chessboard on the canvas at `where`, one pixel of the canvas for each square, over `count`
+ * pictures.
+ */
+export async function chessboard(page: Page, count: number, where = "canvas"): Promise<void> {
+  await page.evaluate(
+    ([times, selector]) => {
+      let left = times;
+      // Asked after the frame of the engine: it comes after it in each picture.
+      const paint = (): void => {
+        const context = document.querySelector<HTMLCanvasElement>(selector)?.getContext("2d");
+        if (!context) throw new Error("no canvas");
+        const { width, height } = context.canvas;
+        const board = context.createImageData(width, height);
+        for (let i = 0; i < width * height; i += 1) {
+          const white = (i + Math.floor(i / width) * ((width + 1) % 2)) % 2 === 0;
+          board.data.fill(white ? 255 : 0, i * 4, i * 4 + 3);
+          board.data[i * 4 + 3] = 255;
+        }
+        context.putImageData(board, 0, 0);
+        if ((left -= 1) > 0) requestAnimationFrame(paint);
+      };
+      requestAnimationFrame(paint);
+    },
+    [count, where] as const,
+  );
+  await frames(page);
+}
+
+/**
+ * How many pixels of the screen are not the square of the chessboard that is there, in the part of
+ * the screen from `left`, `top` to `right`, `bottom`: the whole screen by default.
+ */
+export async function wrongPixels(
+  page: Page,
+  { left = 0, top = 0, right = Infinity, bottom = Infinity } = {},
+) {
+  const { width, height, pixels } = await picture(page);
+  const wrong = pixels.filter((colour, i) => {
+    const [x, y] = [(i % width) - left, Math.floor(i / width) - top];
+    if (x < 0 || y < 0 || x >= right - left || y >= bottom - top) return false;
+    return colour !== ((x + y) % 2 === 0 ? 0xffffff : 0);
+  });
+  return { width, height, wrong: wrong.length };
+}
