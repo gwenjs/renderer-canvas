@@ -46,11 +46,12 @@ export async function closeHosts(): Promise<void> {
 /**
  * happy-dom has no 2D context: give its canvases one that draws nothing. The pixels are read in
  * Chromium, by `pnpm test:e2e`. `rects`: what `fillRect` was asked, by any canvas; `images`: the same
- * for `drawImage`.
+ * for `drawImage`; `clips`: the rectangle of each view.
  */
 export function giveContexts() {
   const rects: number[][] = [];
   const images: unknown[][] = [];
+  const clips: number[][] = [];
   const real = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "getContext");
   Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
     configurable: true,
@@ -64,7 +65,7 @@ export function giveContexts() {
         restore: nothing,
         setTransform: nothing,
         beginPath: nothing,
-        rect: nothing,
+        rect: (...rect: number[]) => void clips.push(rect),
         clip: nothing,
         fillRect: (...rect: number[]) => void rects.push(rect),
         drawImage: (...given: unknown[]) => {
@@ -81,6 +82,6 @@ export function giveContexts() {
   const takeBack = (): void => {
     if (real) Object.defineProperty(HTMLCanvasElement.prototype, "getContext", real);
   };
-  const seen = { rects, images, refuse: false, takeBack };
+  const seen = { rects, images, clips, refuse: false, takeBack };
   return seen;
 }

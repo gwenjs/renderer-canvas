@@ -1,7 +1,7 @@
 /** The canvas has the size that gwen gives, whatever the CSS of the page says of its root. */
-import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { openEmbedded, openWith } from "./pages.js";
 import { chessboard, frames, wrongPixels } from "./screen.js";
 
 declare global {
@@ -30,21 +30,6 @@ const WINDOWS = [
   [300, 200],
   [500, 400],
 ] as const;
-
-/** Open the game of fixtures/app-empty in a page with this CSS, and no other rule. */
-async function openWith(page: Page, css: string): Promise<void> {
-  await page.route("/", async (route) => {
-    const response = await route.fetch();
-    const html = await response.text();
-    await route.fulfill({
-      response,
-      body: html.replace(/<style>[^]*<\/style>/, `<style>${css}</style>`),
-    });
-  });
-  await page.goto("/");
-  await page.locator("canvas").waitFor({ state: "attached" });
-  await frames(page);
-}
 
 /**
  * The size that gwen gives now, the box of the canvas in the page, its size in pixels of its own, and
@@ -153,14 +138,7 @@ test.describe("a game in an element of its page", () => {
   const canvas = "#game canvas";
 
   test.beforeEach(async ({ page }) => {
-    // A page that starts its own engine serves the WASM: here, the one of the package.
-    const wasm = path.resolve(import.meta.dirname, "../../node_modules/@gwenjs/core/wasm/light");
-    await page.route("**/wasm/light/*", (route) =>
-      route.fulfill({ path: path.join(wasm, path.basename(route.request().url())) }),
-    );
-    await page.goto("http://127.0.0.1:4196/");
-    await page.locator(canvas).waitFor({ state: "attached" });
-    await frames(page);
+    await openEmbedded(page);
   });
 
   for (const density of [1, 1.5, 2]) {

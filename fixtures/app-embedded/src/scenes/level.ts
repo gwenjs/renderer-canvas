@@ -1,6 +1,11 @@
 import { createEngine } from "@gwenjs/core";
 import { CanvasRendererPlugin } from "@gwenjs/renderer-canvas";
-import { RenderHostPlugin, ScreenPlugin, useScreen } from "@gwenjs/renderer-core";
+import {
+  BrowserSizeProvider,
+  RenderHostPlugin,
+  ScreenPlugin,
+  useScreen,
+} from "@gwenjs/renderer-core";
 import { defineScene, onEnter } from "#gwen/scene";
 
 /** Start a second game in `#game`, as a page that puts a game in one of its elements does. */
@@ -10,7 +15,16 @@ export const Level = defineScene("level", () => {
     if (container === null) throw new Error("no #game in the page");
     const engine = await createEngine({ variant: "light", maxEntities: 16 });
     await engine.use(RenderHostPlugin({ container }));
-    await engine.use(ScreenPlugin());
+    // `?deep`: the game takes the size of an element of its own, deeper than the canvas.
+    const deep = document.createElement("div");
+    if (location.search === "?deep") {
+      container.innerHTML = '<div style="height: 100%"></div>';
+      deep.style.height = "100%";
+      container.firstElementChild?.append(deep);
+    }
+    await engine.use(
+      ScreenPlugin(deep.isConnected ? { sizeProvider: BrowserSizeProvider(deep) } : {}),
+    );
     await engine.use(CanvasRendererPlugin());
     await engine.start();
     // The size that gwen gives to this game, in CSS pixels, for the tests.

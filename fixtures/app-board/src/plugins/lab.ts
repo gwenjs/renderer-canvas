@@ -9,6 +9,8 @@ export interface PieceProps {
   readonly at: readonly [x: number, y: number] | null;
   readonly turn?: number;
   readonly scale?: readonly [x: number, y: number];
+  /** It moves to the right, in units by second. */
+  readonly speed?: number;
 }
 
 /** What the Playwright spec drives. */
@@ -35,6 +37,8 @@ export interface BoardLab {
   split(columns?: number): void;
   push(scene: "menu" | "cave"): Promise<{ readonly ok: boolean }>;
   back(): Promise<{ readonly ok: boolean }>;
+  /** Where gwen put the last actor with a speed, for the last picture: between its two last steps. */
+  place(): number;
   stop(): Promise<void>;
 }
 
