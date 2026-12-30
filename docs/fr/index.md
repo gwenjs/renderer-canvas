@@ -2,7 +2,7 @@
 
 Dessine un jeu 2D de [GWEN](https://github.com/gwenjs/gwen) sur un canvas, sans autre bibliothèque.
 
-Travail en cours : rien n'est encore sur npm, et la mesure de sa vitesse n'est pas faite : [gwenjs/gwen#2056](https://github.com/gwenjs/gwen/issues/2056).
+Travail en cours : rien n'est encore sur npm. Le plan est dans [gwenjs/gwen#2056](https://github.com/gwenjs/gwen/issues/2056).
 
 ## Installer le moteur de rendu
 
@@ -54,6 +54,19 @@ Rien n'est dessiné avant que le fichier soit là : `preloadImage` dans `onPrelo
 ## Afficher un texte
 
 `useHudText` de `#gwen/hud` fixe un score ou un chronomètre dans un coin de l'écran. Ses règles sont dans [useHudText()](./api/hud.md).
+
+## Sa vitesse
+
+Le travail du processeur pour une image d'un jeu où 1 000 dessins de 32 sur 32 bougent, dans une fenêtre de 1280 sur 720. Chaque jeu a un seul moteur de rendu. Mesuré avec Chromium sur un Apple M4 Max, le 30 décembre 2026 :
+
+| | Ce paquet | `@gwenjs/renderer-html` |
+|---|---|---|
+| Le processeur dessine | 2,4 ms | 7,3 ms |
+| La carte graphique dessine | 2,8 ms | 5,6 ms |
+
+C'est le travail de tous les threads du navigateur : script, styles, mise en page, peinture et dessin. L'image elle-même est plus courte, car des threads travaillent en même temps. Il ne compte pas le travail de la carte graphique, et ne dit pas combien d'images par seconde a un vrai jeu. Une autre machine donne d'autres temps et un autre rapport : la CI mesure de nouveau les deux moteurs de rendu à chaque changement, dans un même passage. Dessiner une image n'alloue aucune mémoire.
+
+Prenez ce paquet pour un jeu où beaucoup d'images bougent. Gardez `@gwenjs/renderer-html` pour un jeu qui en a peu, où la différence ne se voit pas, ou si vous voulez styler ou inspecter chaque image comme un élément de la page.
 
 ## Le canvas
 
