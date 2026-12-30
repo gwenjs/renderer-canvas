@@ -60,6 +60,7 @@ export function createTexts(service: object, order: number): Texts {
     },
     end() {
       layer?.remove();
+      root = undefined;
     },
   };
   byService.set(service, texts);
