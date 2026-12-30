@@ -1,14 +1,15 @@
 import { UnknownLayerError } from "@gwenjs/renderer-core";
 import { RENDERER_CONTRACT_VERSION } from "@gwenjs/schema";
 import { GwenRendererCanvasError, RendererCanvasErrorCodes } from "./errors.js";
+import { createLooks, type LookSource } from "./looks.js";
 import type { CanvasRendererService } from "./types.js";
 
 /** Build the service of one engine. All its state is in this closure. */
-export function createCanvasService(order: number): CanvasRendererService {
+export function createCanvasService(order: number, engine: LookSource): CanvasRendererService {
   /** The canvas is in the page while this is set. */
   let context: CanvasRenderingContext2D | undefined;
 
-  return {
+  const service: CanvasRendererService = {
     name: "renderer:canvas",
     contractVersion: RENDERER_CONTRACT_VERSION,
     kind: "surface",
@@ -54,8 +55,12 @@ export function createCanvasService(order: number): CanvasRendererService {
       }
       return context.canvas;
     },
-    renderViews() {
-      context?.clearRect(0, 0, context.canvas.width, context.canvas.height);
+    renderViews(views) {
+      if (context === undefined) return;
+      context.clearRect(0, 0, context.canvas.width, context.canvas.height);
+      looks.draw(context, views);
     },
   };
+  const looks = createLooks(service, engine);
+  return service;
 }

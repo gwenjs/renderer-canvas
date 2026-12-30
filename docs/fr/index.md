@@ -2,7 +2,7 @@
 
 Dessine un jeu 2D de [GWEN](https://github.com/gwenjs/gwen) sur un canvas, sans autre bibliothèque.
 
-Travail en cours : rien n'est encore sur npm, et le paquet dessine une image vide. Les boîtes, les images et les textes viennent ensuite : [gwenjs/gwen#2056](https://github.com/gwenjs/gwen/issues/2056).
+Travail en cours : rien n'est encore sur npm, et le paquet ne dessine que des boîtes. Les images et les textes viennent ensuite : [gwenjs/gwen#2056](https://github.com/gwenjs/gwen/issues/2056).
 
 ## Installer le moteur de rendu
 
@@ -19,6 +19,21 @@ export default defineConfig({
 ```
 
 `order` est la place du canvas parmi les couches de la page : un nombre entier, 0 par défaut. Le plus grand est devant. Deux moteurs de rendu ne peuvent pas avoir le même `order`.
+
+## Dessiner une boîte
+
+```ts
+import { defineActor, useTransform } from "@gwenjs/core/actor";
+import { useBox } from "@gwenjs/renderer-canvas/visual";
+
+export const Hero = defineActor("Hero", () => {
+  const transform = useTransform();
+  const body = useBox({ w: 16, h: 24, color: "#c5a", anchor: [0.5, 1] });
+  return { transform, hit: () => body.set({ color: "#f00" }) };
+});
+```
+
+La boîte suit l'acteur : sa place, sa rotation et son échelle. y va vers le bas, une unité est un pixel CSS au zoom 1, et `anchor` est le point de la boîte posé sur l'acteur. Un `order` plus grand est devant ; à égalité, c'est la dernière boîte créée. Sans caméra, ou avec une caméra en perspective, (0, 0) est le milieu de l'écran. `#gwen/visual` ne mène pas encore ici : il lui faut aussi les images. Importez `useBox` depuis ce paquet.
 
 ## Le canvas
 

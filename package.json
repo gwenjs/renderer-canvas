@@ -44,6 +44,7 @@
     "docs:build": "vitepress build docs"
   },
   "peerDependencies": {
+    "@gwenjs/core": "^1.0.0-alpha.0",
     "@gwenjs/kit": "^1.0.0-alpha.0",
     "@gwenjs/renderer-core": "^1.0.0-alpha.0",
     "@gwenjs/schema": "^1.0.0-alpha.0"
@@ -76,7 +77,10 @@
     ],
     "requires": {
       "services": [
-        "layerManager"
+        "layerManager",
+        "screenService",
+        "transform:2d",
+        "viewportManager"
       ]
     }
   }
