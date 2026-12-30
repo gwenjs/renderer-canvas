@@ -189,6 +189,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
       const source = picture?.source;
       const old = cut;
       cut = undefined;
+      tiles = undefined;
       try {
         if (source === undefined) return false;
         const { frame = [0, 0, source.naturalWidth, source.naturalHeight], repeat, tint } = now;
@@ -204,7 +205,6 @@ export const useImage: VisualEntry["useImage"] = (look) => {
         if (part || tint !== undefined) cut = looks.cuts(source, frame, tint);
         from = cut?.canvas ?? source;
         [sx, sy, sw, sh] = cut ? [0, 0, cut.canvas.width, cut.canvas.height] : frame;
-        tiles = undefined;
         return true;
       } finally {
         // After the new one is taken: it can be the same.
