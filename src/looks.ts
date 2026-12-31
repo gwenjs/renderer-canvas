@@ -51,7 +51,7 @@ export function looksOf(service: object): Looks | undefined {
 /** The pixel where a viewport ends: the last one of the canvas for the viewport that ends with the game. */
 const endOf = (side: number, game: number, last: number): number => (side === game ? last : side);
 
-/** The size that gwen gives, in pixels of the screen. The one of the canvas can differ by one: see `service.ts`. */
+/** The size that gwen gives, in pixels of the screen. The one of the canvas can differ a little: see `service.ts`. */
 export type PixelSize = readonly [width: number, height: number];
 
 /** From the world to the pixels of the canvas, as `setTransform` takes it. */
@@ -110,7 +110,7 @@ export function createLooks(service: object, engine: LookSource): Looks {
     context.save();
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.beginPath();
-    // gwen gives whole pixels. The canvas can have one pixel more or less than the game.
+    // gwen gives whole pixels. The canvas can have a few pixels more or less than the game.
     const { canvas } = context;
     const right = endOf(x + width, game[0], canvas.width);
     context.rect(x, y, right - x, endOf(y + height, game[1], canvas.height) - y);
