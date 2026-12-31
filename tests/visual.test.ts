@@ -280,6 +280,63 @@ it("a refused picture is tried again by a `set`, not by a modal scene that opens
   expect(await drawn()).toHaveLength(1);
 });
 
+const REFUSED = "RENDERER_CANVAS:LOOK_NOT_DRAWN";
+
+it("a look that goes from one refused picture to another tells each file once", async () => {
+  const { heroes, frame, show, errors } = await openGallery();
+  await show({});
+  const other = { ...HERO, url: "/other.png" };
+  const good = { ...HERO, url: "/good.png" };
+  for (let i = 0; i < 3; i += 1) {
+    for (const image of [HERO, good, other]) {
+      context.refuse = image !== good;
+      heroes[0]?.set({ image });
+      // The picture is loaded, then drawn or refused.
+      for (let n = 0; n < 3; n += 1) await frame();
+    }
+  }
+  expect(errors.map(({ code }) => code)).toEqual([REFUSED, REFUSED]);
+  expect(errors.map(({ error }) => String(error))).toEqual([
+    expect.stringContaining('"/hero.png"'),
+    expect.stringContaining('"/other.png"'),
+  ]);
+});
+
+it("a refused picture tells each cause once, also with a `set` in each frame", async () => {
+  const { heroes, frame, show, errors } = await openGallery();
+  await show({});
+  context.refuse = true;
+  for (let i = 0; i < 5; i += 1) {
+    await frame();
+    heroes[0]?.set({ opacity: i / 5 });
+  }
+  expect(errors.map(({ code }) => code)).toEqual([REFUSED]);
+  // Another cause: the part is too big to be copied.
+  for (let i = 0; i < 5; i += 1) {
+    heroes[0]?.set({ frame: [0, 0, 5000, 5], tint: "#f80" });
+    await frame();
+  }
+  expect(errors.map(({ code }) => code)).toEqual([REFUSED, REFUSED]);
+});
+
+it("a picture that the browser cannot repeat tells it once, with what to do", async () => {
+  const { heroes, spawn, frame, show, errors } = await openGallery();
+  await show({});
+  spawn(LOOK);
+  for (let i = 0; i < 5; i += 1) {
+    heroes[0]?.set({ w: 80, repeat: [40, 20], opacity: i / 5 });
+    context.rects.length = 0;
+    await frame();
+    expect(context.rects, "the box after it is drawn").toHaveLength(1);
+  }
+  expect(errors.map(({ code }) => code)).toEqual([REFUSED]);
+  expect(errors[0]?.error).toMatchObject({
+    cause: expect.objectContaining({
+      message: expect.stringContaining("SVG file needs a width and a height, in pixels"),
+    }),
+  });
+});
+
 it("a change that keeps the part and the tint keeps the copy", async () => {
   const { heroes, show, copies } = await openGallery();
   await show({ tint: "#f80" });

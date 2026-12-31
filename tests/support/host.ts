@@ -46,7 +46,7 @@ export async function closeHosts(): Promise<void> {
 /**
  * happy-dom has no 2D context: give its canvases one that draws nothing. The pixels are read in
  * Chromium, by `pnpm test:e2e`. `rects`: what `fillRect` was asked, by any canvas; `images`: the same
- * for `drawImage`; `clips`: the rectangle of each view.
+ * for `drawImage`; `clips`: the rectangle of each view. `refuse`: the browser refuses the pictures.
  */
 export function giveContexts() {
   const rects: number[][] = [];
@@ -72,6 +72,8 @@ export function giveContexts() {
           if (seen.refuse) throw new Error("the browser refuses the picture");
           images.push(given);
         },
+        // Safari does this with an SVG file that has no size.
+        createPattern: () => null,
         getImageData: (_x: number, _y: number, w: number, h: number) => ({
           data: new Uint8ClampedArray(w * h * 4),
         }),
