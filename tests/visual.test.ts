@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 /** Where `useBox` can be called, what it refuses, and two engines. `tests/e2e` reads the pixels. */
 import { defineActor, defineActorPool, useActor, useActorPool } from "#gwen/actor";
-import { hotReplaceActor } from "@gwenjs/core/testing";
+import { defineScene, onEnter, useScenes } from "#gwen/scene";
+import { hotReplaceActor, startScenes } from "@gwenjs/core/testing";
 import { forgetPicture } from "@gwenjs/renderer-core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CanvasRendererPlugin } from "../src/plugin.js";
@@ -24,8 +25,8 @@ const LOOK = { w: 10, h: 10, color: "#fff" } as const;
 const DIGITS: HexColor = "#ff0000ff";
 
 /** An engine with the renderer, and an actor that keeps the handle of its box. */
-async function openGame(plugin = true) {
-  const host = await openHost();
+async function openGame(plugin = true, scenes = false) {
+  const host = await openHost({ scenes });
   if (plugin) await host.engine.use(CanvasRendererPlugin());
   const boxes: ReturnType<typeof useBox>[] = [];
   const Box = defineActor("VisualBox", (look: BoxLook) => {
@@ -197,11 +198,11 @@ it("two engines: each one draws its own boxes, also after the end of the other",
 const HERO = { kind: "image", key: "hero", url: "/hero.png" } as const;
 
 /** A game with an actor that draws one picture. happy-dom decodes no file: this one is 20 by 10. */
-async function openGallery() {
+async function openGallery(scenes = false) {
   vi.spyOn(HTMLImageElement.prototype, "decode").mockResolvedValue();
   vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(20);
   vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(10);
-  const game = await openGame();
+  const game = await openGame(true, scenes);
   const heroes: ReturnType<typeof useImage>[] = [];
   const Hero = defineActor("VisualHero", (look: Partial<ImageLook>) => {
     heroes.push(useImage({ image: HERO, ...look }));
@@ -226,7 +227,7 @@ async function openGallery() {
       if (!(from instanceof HTMLCanvasElement)) throw new Error("not a copy");
       return from;
     });
-  return { ...game, heroes, drawn, show, copies };
+  return { ...game, Hero, heroes, drawn, show, copies };
 }
 
 it("the picture keeps its own part: a change of the array of the game does not move it", async () => {
@@ -259,6 +260,24 @@ it("a handler that ends the actor of a refused picture takes no look out of the 
   await frame();
   expect(context.rects.map(([, , w]) => w)).toEqual([2, 3, 4]);
   expect(engine.isAlive(id)).toBe(false);
+});
+
+it("a refused picture is tried again by a `set`, not by a modal scene that opens", async () => {
+  const { engine, Hero, heroes, drawn, frame } = await openGallery(true);
+  const Level = defineScene("Level", () => {
+    const actors = useActor(Hero);
+    onEnter(() => void actors.spawn({}));
+  });
+  const Pause = defineScene("Pause", () => {}, { overlay: "modal" });
+  await startScenes(engine, (all) => [Level, Pause].forEach((one) => all.register(one)), "Level");
+  await vi.waitFor(async () => expect(await drawn()).toHaveLength(1));
+  context.refuse = true;
+  await frame();
+  context.refuse = false;
+  await engine.run(() => useScenes()).push("Pause");
+  expect(await drawn()).toEqual([]);
+  heroes[0]?.set({});
+  expect(await drawn()).toHaveLength(1);
 });
 
 it("a change that keeps the part and the tint keeps the copy", async () => {
