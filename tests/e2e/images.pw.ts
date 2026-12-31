@@ -98,6 +98,9 @@ test.beforeEach(async ({ page }) => {
         await broken;
       }
     };
+    window.boardReload = (name, url) => {
+      for (const file of files.filter(({ src }) => src.endsWith(name))) file.src = url;
+    };
     window.boardCopies = () =>
       [...canvases]
         .filter((one) => one.style.width === "" && one.width > 0)
@@ -141,6 +144,8 @@ declare global {
     boardPatterns?: () => number;
     /** The browser refuses to draw a loaded file from now on. */
     boardBreak?: (name: string) => Promise<void>;
+    /** The browser loads another file in the place of a loaded one: it cannot repeat it yet. */
+    boardReload?: (name: string, url: string) => void;
     /** The number of the frame of each draw, counted on the page. */
     boardDraws?: number[];
   }
@@ -726,7 +731,7 @@ test("a part that is too big for a canvas is one error, and the others are drawn
   await add(page, { at: [100, 0], images: [{ image: SHEET, frame, tint: "#f80" }] });
   await add(page, { looks: [{ w: 20, h: 20, color: GREEN }] });
   expect(await colours(page, [[0, 0]])).toEqual([GREEN]);
-  const refused = "RENDERER_CANVAS:LOOK_NOT_DRAWN undefined";
+  const refused = "RENDERER_CANVAS:LOOK_NOT_DRAWN /art/sheet.png";
   expect(await call(page, "errors")).toEqual([refused, refused]);
   expect(await copies(page)).toEqual([]);
 });
@@ -748,6 +753,25 @@ test("the copies leave with the engine, and a load that ends after its actor mak
   expect(await copies(page)).toEqual([]);
 });
 
+test("a picture that the browser cannot repeat is one error, and it is drawn when it can", async ({
+  page,
+}) => {
+  await hold(page, "slow.png");
+  const id = await add(page, { images: [{ image: SHEET, w: 40, h: 20 }] });
+  // In one task: the file still has its size, and no pixel.
+  await page.evaluate((to) => {
+    window.boardReload?.("sheet.png", "/art/slow.png");
+    window.boardLab?.changeImage?.(to, 0, { w: 80, h: 40, repeat: [40, 20] });
+  }, id);
+  await frames(page, 6);
+  expect(await extent(page, BACK)).toEqual([]);
+  expect(await call(page, "errors")).toEqual(["RENDERER_CANVAS:LOOK_NOT_DRAWN /art/sheet.png"]);
+  await open(page, "slow.png");
+  await call(page, "changeImage", id, 0, { repeat: [40, 20] });
+  expect(await extent(page, BACK)).toEqual([-40, -20, 80, 40]);
+  expect(await call(page, "errors")).toHaveLength(1);
+});
+
 test("a picture that the browser refuses to draw is one error, and the others and the next frames are right", async ({
   page,
 }) => {
@@ -767,7 +791,7 @@ test("a picture that the browser refuses to draw is one error, and the others an
   await page.evaluate(() => window.boardBreak?.("sheet.png"));
   await frames(page, 6);
   expect(await colours(page, at)).toEqual([BLUE, GREEN, BLUE, GREEN]);
-  const refused = ["RENDERER_CANVAS:LOOK_NOT_DRAWN undefined"];
+  const refused = ["RENDERER_CANVAS:LOOK_NOT_DRAWN /art/sheet.png"];
   expect(await call(page, "errors")).toEqual(refused);
   // It is not tried in each frame: two boxes in each of the two viewports, and no more.
   await page.evaluate(() => window.boardDraws?.splice(0));
