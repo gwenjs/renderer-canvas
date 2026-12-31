@@ -10,6 +10,24 @@ export async function frames(page: Page, n = 3): Promise<void> {
   }, n);
 }
 
+/**
+ * How much of a box a scroll bar takes in this browser, in CSS pixels. A test of scroll bars proves nothing
+ * where it is 0. This is so on a Mac, which draws them over the page: there, a rule gives them a width.
+ */
+export async function scrollBar(page: Page): Promise<number> {
+  if (process.platform === "darwin") {
+    await page.addStyleTag({ content: "::-webkit-scrollbar { width: 15px; height: 15px }" });
+  }
+  return page.evaluate(() => {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position: fixed; width: 100px; height: 100px; overflow: scroll";
+    document.body.append(probe);
+    const taken = probe.offsetWidth - probe.clientWidth;
+    probe.remove();
+    return taken;
+  });
+}
+
 /** What a row of a PNG leaves out of a value: it is told by the ones on its left and above it. */
 function told(filter: number, left: number, up: number, corner: number): number {
   if (filter === 0) return 0;

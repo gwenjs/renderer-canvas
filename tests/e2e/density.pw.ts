@@ -10,7 +10,7 @@ import { chromium, expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { add, call } from "./board.js";
 import { openEmbedded, openWith, watchPictures } from "./pages.js";
-import { chessboard, frames, picture } from "./screen.js";
+import { chessboard, frames, picture, scrollBar } from "./screen.js";
 
 const DENSITIES = [1, 1.1, 1.25, 1.5, 1.75, 2];
 /** A part of a page. Its place is what the tests change. */
@@ -82,6 +82,24 @@ async function blurred(page: Page, where = "canvas", shot?: Promise<Buffer>): Pr
   return wrong;
 }
 
+const giveCss = async (page: Page, css: string): Promise<void> => {
+  await page.locator("#game").evaluate((game, rules) => (game.style.cssText = rules), css);
+  await frames(page);
+};
+
+/** The scroll bars of the element `#game`, the box of its canvas in the page, and the pixels of this canvas. */
+const inElement = (page: Page) =>
+  page.locator("#game").evaluate((game: HTMLElement) => {
+    const canvas = game.querySelector("canvas");
+    if (canvas === null) throw new Error("no canvas");
+    const { x, y, width, height } = canvas.getBoundingClientRect();
+    return {
+      bars: [game.offsetWidth - game.clientWidth, game.offsetHeight - game.clientHeight],
+      box: [x, y, width, height],
+      own: [canvas.width, canvas.height],
+    };
+  });
+
 /** The pixels of the box of the canvas, asked to the browser now. */
 const countedBy = (page: Page): Promise<string> =>
   page.locator("canvas").evaluate(
@@ -122,6 +140,7 @@ for (const density of DENSITIES) {
         "body { margin: 0.3px 0 0 9.5px }",
       ]) {
         await openWith(page, css);
+        expect(await scrollBar(page), "a scroll bar takes a part of a box").toBeGreaterThan(0);
         await chessboard(page, Number.POSITIVE_INFINITY);
         const seen: string[] = [];
         for (const width of [400, 401, 402, 403, 402, 401]) {
@@ -131,44 +150,6 @@ for (const density of DENSITIES) {
         }
         expect(seen).toEqual([]);
       }
-    });
-  });
-
-  test(`at density ${density}, the canvas is sharp in an element that grows, shrinks and moves, with no scroll bar and no empty side`, async () => {
-    await onScreen(density, async (page) => {
-      await openEmbedded(page);
-      await chessboard(page, Number.POSITIVE_INFINITY, "#game canvas");
-      const seen: string[] = [];
-      for (const [left, top, width, height] of [
-        [41, 21, 200, 150],
-        [41, 21, 201, 151],
-        [41, 21, 202, 152],
-        [41, 21, 201, 151],
-        [42, 22, 201, 151],
-        [43.3, 23.7, 201, 151],
-      ]) {
-        const place = `left: ${left}px; top: ${top}px; width: ${width}px; height: ${height}px`;
-        const box = `${place}; overflow: auto; background: red`;
-        await page.locator("#game").evaluate((game, css) => (game.style.cssText = css), box);
-        await frames(page);
-        const wrong = await blurred(page, "#game canvas");
-        if (wrong > 0) seen.push(`${place}: ${wrong}`);
-        const bars = await page.locator("#game").evaluate((game: HTMLElement) => {
-          return [game.offsetWidth - game.clientWidth, game.offsetHeight - game.clientHeight];
-        });
-        expect(bars, "the scroll bars of the element").toEqual([0, 0]);
-        // The box has the size that gwen gives, and the pixels are those that the browser counts for it.
-        const sides = await page.locator("#game canvas").evaluate((canvas: HTMLCanvasElement) => {
-          const { width: across, height: down } = canvas.getBoundingClientRect();
-          return [across, down, canvas.width, canvas.height];
-        });
-        const given = [width ?? 0, height ?? 0];
-        given.forEach((side, i) => {
-          expect(sides[i]).toBeCloseTo(side, 1);
-          expect(Math.abs((sides[i + 2] ?? 0) - side * density)).toBeLessThan(1);
-        });
-      }
-      expect(seen).toEqual([]);
     });
   });
 
@@ -248,6 +229,105 @@ for (const density of DENSITIES) {
     });
   });
 }
+
+for (const density of [...DENSITIES, 3]) {
+  test(`at density ${density}, the canvas is sharp in an element that grows, shrinks and moves, with no scroll bar and no empty side`, async () => {
+    await onScreen(density, async (page) => {
+      await openEmbedded(page);
+      expect(await scrollBar(page), "a scroll bar takes a part of a box").toBeGreaterThan(0);
+      await chessboard(page, Number.POSITIVE_INFINITY, "#game canvas");
+      const seen: string[] = [];
+      for (const [left, top, width, height] of [
+        [41, 21, 200, 150],
+        [41, 21, 201, 151],
+        [41, 21, 202, 152],
+        [41, 21, 201, 151],
+        [42, 22, 201, 151],
+        [43.3, 23.7, 201, 151],
+        [40, 20, 200.6, 150.4],
+        [40, 20, 120.4, 110.6],
+        [40, 20, 300.6, 220.3],
+        [41, 21, 200.6, 150.6],
+        [41, 21, 200.5, 150.5],
+        // gwen gives 202 by 151: the box is two pixels away from it at some densities, such as 3.
+        [51, 31, 201.5, 150.5],
+        [51.1, 31.1, 201.45, 150.45],
+      ] as const) {
+        const place = `left: ${left}px; top: ${top}px; width: ${width}px; height: ${height}px`;
+        await giveCss(page, `${place}; overflow: auto; background: red`);
+        const wrong = await blurred(page, "#game canvas");
+        if (wrong > 0) seen.push(`${place}: ${wrong}`);
+        const { bars, box, own } = await inElement(page);
+        expect(bars, `the scroll bars, ${place}`).toEqual([0, 0]);
+        // The box is the one of the element, and the pixels are those that the browser counts for it.
+        [left, top, width, height].forEach((side, i) => expect(box[i]).toBeCloseTo(side, 1));
+        [width, height].forEach((side, i) =>
+          expect(Math.abs((own[i] ?? 0) - side * density)).toBeLessThan(1.5),
+        );
+      }
+      expect(seen).toEqual([]);
+    });
+  });
+}
+
+for (const density of [1, 1.25, 1.5, 2]) {
+  test(`at density ${density}, a game with its own size fills its element with no scroll bar, also hidden then shown, or closed then open`, async () => {
+    await onScreen(density, async (page) => {
+      for (const [width, height] of [
+        [640, 360],
+        [160, 90],
+      ] as const) {
+        await openEmbedded(page, `?${width}x${height}`);
+        expect(await scrollBar(page), "a scroll bar takes a part of a box").toBeGreaterThan(0);
+        const css = "left: 40px; top: 20px; width: 320px; height: 180px; overflow: auto";
+        const seen: Awaited<ReturnType<typeof inElement>>[] = [];
+        // It closes: `100%` is 0, so the canvas has the height of the game, out of the element.
+        const closed = `${css}; height: 0; overflow: visible`;
+        for (const rule of [css, `${css}; display: none`, css, closed, css]) {
+          await giveCss(page, rule);
+          seen.push(await inElement(page));
+        }
+        // The page stretches the picture: its number of pixels is the one of the game.
+        const own = [width, height].map((side) => Math.round(side * density));
+        const bars = [0, 0];
+        const full = { bars, box: [40, 20, 320, 180], own };
+        const hidden = { bars, box: [0, 0, 0, 0], own };
+        const out = { bars, box: [40, 20, 320, height], own };
+        expect(seen).toEqual([full, hidden, full, out, full]);
+      }
+    });
+  });
+}
+
+test("at density 1, a page with no CSS at all has no scroll bar, and the canvas is sharp with the size that gwen gives", async () => {
+  await onScreen(1, async (page) => {
+    await openWith(page, "");
+    expect(await scrollBar(page), "a scroll bar takes a part of a box").toBeGreaterThan(0);
+    await chessboard(page, Number.POSITIVE_INFINITY);
+    for (const [width, height] of [
+      [403, 303],
+      [404, 302],
+      [1001, 720],
+    ] as const) {
+      await resizeWindow(page, width, height);
+      const seen = await page.locator("canvas").evaluate((canvas: HTMLCanvasElement) => {
+        const { clientWidth, clientHeight } = document.documentElement;
+        return {
+          window: [innerWidth, innerHeight],
+          bars: [innerWidth - clientWidth, innerHeight - clientHeight],
+          given: window.gameSize?.(),
+          box: [canvas.offsetWidth, canvas.offsetHeight],
+          own: [canvas.width, canvas.height],
+        };
+      });
+      // Without the 8 pixels of margin that the browser puts on each side of `body`.
+      const size = [width - 16, height - 16];
+      const full = { window: [width, height], bars: [0, 0] };
+      expect(seen).toEqual({ ...full, given: size, box: size, own: size });
+      expect(await blurred(page), `${width} by ${height}`).toBe(0);
+    }
+  });
+});
 
 for (const density of [1, 1.25, 1.5]) {
   test(`at density ${density}, an actor that moves is seen where gwen puts it, also while the page moves the game`, async () => {

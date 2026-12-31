@@ -46,12 +46,12 @@ async function look(page: Page, density: number, where = "canvas") {
   return { ...box, wrong: (await wrongPixels(page, part)).wrong };
 }
 
-for (const [name, css, margin] of [
-  ["html and body fill the window", "html, body { height: 100%; margin: 0 }", 0],
-  ["body has no height", "body { margin: 0 }", 0],
-  ["no rule at all", "", 8],
-  ["the margin of the browser", "html, body { height: 100% }", 8],
-  ["a margin of 30px", "html, body { height: 100% } body { margin: 30px }", 30],
+for (const [name, css, margin, tall] of [
+  ["html and body fill the window", "html, body { height: 100%; margin: 0 }", 0, 0],
+  ["body has no height", "body { margin: 0 }", 0, 0],
+  ["no rule at all", "", 8, 8],
+  ["the margin of the browser", "html, body { height: 100% }", 8, 0],
+  ["a margin of 30px", "html, body { height: 100% } body { margin: 30px }", 30, 0],
 ] as const) {
   for (const density of [1, 1.5, 2]) {
     test.describe(`${name}, at density ${density}`, () => {
@@ -69,7 +69,7 @@ for (const [name, css, margin] of [
           const seen = await look(page, density);
           expect(seen.size).toEqual(seen.given);
           expect(seen.size[0]).toBe(width - 2 * margin);
-          expect(seen.size[1]).toBeGreaterThan(height / 2);
+          expect(seen.size[1]).toBe(height - 2 * tall);
           expect(seen.own).toEqual(seen.size.map((side) => side * density));
           expect(seen.wrong).toBe(0);
         }
@@ -103,6 +103,20 @@ test("on a body with no height, the size stays from picture to picture, with no 
     expect(seen).toEqual([`canvas ${size}, box ${size}, room ${size}`]);
   }
 });
+
+// The boxes that renderer-three has in these pages: see gwenjs/renderer-three#53.
+for (const [name, css, seen] of [
+  ["body is in the middle, with no height", "body { margin: 0 auto; width: 300px }", [50, 0, 300]],
+  ["a min-height", "body { margin: 0; min-height: 100vh }", [0, 0, 400]],
+  ["a text, as the docs say", "body { margin: 0 } body::before { height: 18px }", [0, 0, 400, 18]],
+  ["a padding, as the docs say", "body { margin: 0; padding: 16px }", [0, 0, 400, 32]],
+] as const) {
+  test(`the box of the canvas in a page with ${name}`, async ({ page }) => {
+    await openWith(page, `body::before { content: ""; display: block } ${css}`);
+    const { x, y, size } = await look(page, 1);
+    expect([x, y, ...size]).toEqual([...seen.slice(0, 3), seen[3] ?? 300]);
+  });
+}
 
 test("a style of the page on canvas does not move the canvas, nor cut it", async ({ page }) => {
   const size = "margin: auto; width: 50%; height: 50%; max-width: 50%; max-height: 100%";
@@ -145,7 +159,7 @@ test.describe("a game in an element of its page", () => {
     test.describe(`at density ${density}`, () => {
       test.use({ deviceScaleFactor: density });
 
-      test("the canvas has the size that gwen gives, sharp, when the element shrinks then grows", async ({
+      test("the canvas has the size of the element, sharp, when it shrinks then grows", async ({
         page,
       }) => {
         await chessboard(page, Number.POSITIVE_INFINITY, canvas);
@@ -160,12 +174,10 @@ test.describe("a game in an element of its page", () => {
           }, size);
           await frames(page);
           const seen = await look(page, density, canvas);
-          expect(seen.size).toEqual(seen.given);
-          // gwen gives a whole number of pixels: less than one from the size of the element.
-          expect(Math.abs((seen.size[0] ?? 0) - size[0])).toBeLessThan(1);
-          expect(Math.abs((seen.size[1] ?? 0) - size[1])).toBeLessThan(1);
+          // The browser counts the sides in parts of a pixel.
+          size.forEach((side, i) => expect(seen.size[i]).toBeCloseTo(side, 1));
           expect([seen.x, seen.y]).toEqual([40, 20]);
-          expect(seen.own).toEqual(seen.size.map((side) => Math.round(side * density)));
+          expect(seen.own).toEqual(seen.given?.map((side) => Math.round(side * density)));
           expect(seen.wrong).toBe(0);
         }
       });
