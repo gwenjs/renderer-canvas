@@ -1,4 +1,4 @@
-import { writeViewportRect } from "@gwenjs/renderer-core";
+import { type CanvasBox, writeViewportRect } from "@gwenjs/renderer-core";
 import type {
   EntityId,
   GwenEngineBase,
@@ -36,7 +36,7 @@ export interface Looks {
   drop(drawing: Drawing): void;
   /** The order of a look changed. */
   sort(): void;
-  draw(context: CanvasRenderingContext2D, views: readonly RenderView[], game: PixelSize): void;
+  draw(context: CanvasRenderingContext2D, views: readonly RenderView[], box: CanvasBox): void;
   /** The renderer ends. After an `unuse`, its actors live on: give back what their looks hold. */
   end(): void;
 }
@@ -47,12 +47,6 @@ const byService = /* @__PURE__ */ new WeakMap<object, Looks>();
 export function looksOf(service: object): Looks | undefined {
   return byService.get(service);
 }
-
-/** The pixel where a viewport ends: the last one of the canvas for the viewport that ends with the game. */
-const endOf = (side: number, game: number, last: number): number => (side === game ? last : side);
-
-/** The size that gwen gives, in pixels of the screen. The one of the canvas can differ a little: see `service.ts`. */
-export type PixelSize = readonly [width: number, height: number];
 
 /** From the world to the pixels of the canvas, as `setTransform` takes it. */
 type Matrix = Readonly<Record<"a" | "b" | "c" | "d" | "e" | "f", number>>;
@@ -105,15 +99,13 @@ export function createLooks(service: object, engine: LookSource): Looks {
     context: CanvasRenderingContext2D,
     { x, y, width, height }: RenderView["pixelRect"],
     from: RenderView | number,
-    game: PixelSize,
+    box: CanvasBox,
   ): void => {
     context.save();
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.beginPath();
     // gwen gives whole pixels. The canvas can have a few pixels more or less than the game.
-    const { canvas } = context;
-    const right = endOf(x + width, game[0], canvas.width);
-    context.rect(x, y, right - x, endOf(y + height, game[1], canvas.height) - y);
+    context.rect(x, y, box.endX(x + width) - x, box.endY(y + height) - y);
     context.clip();
     const [e, f] = [x + width / 2, y + height / 2];
     if (typeof from === "number") {
@@ -142,7 +134,7 @@ export function createLooks(service: object, engine: LookSource): Looks {
     },
     sort: () => void (sorted = false),
     end: () => [...drawings].forEach((drawing) => drawing.end()),
-    draw(context, views, game) {
+    draw(context, views, box) {
       if (!sorted) drawings.sort((one, other) => one.order - other.order || one.rank - other.rank);
       sorted = true;
       // In the order of the viewports: a small one over a big one is drawn after it.
@@ -152,12 +144,12 @@ export function createLooks(service: object, engine: LookSource): Looks {
           // A perspective camera is not one for flat looks, as in `@gwenjs/renderer-html`.
           if (view.viewportId !== id || view.projectionMatrix[15] !== 1) continue;
           seen = true;
-          drawIn(context, view.pixelRect, view, game);
+          drawIn(context, view.pixelRect, view, box);
         }
         if (seen) continue;
         writeViewportRect(engine, id, rect);
         if (rect.width <= 0 || rect.height <= 0) continue;
-        drawIn(context, rect, screen.getOrCreateInfo(id).dpr, game);
+        drawIn(context, rect, screen.getOrCreateInfo(id).dpr, box);
       }
     },
   };
