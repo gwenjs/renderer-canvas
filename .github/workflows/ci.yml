@@ -65,19 +65,21 @@ jobs:
       - name: Install the stack, build, run the Chromium specs
         run: |
           # Not the checkout: a stale .npmrc in the working directory breaks npm publish.
-          # The drawing and HUD suites need the CLI. It is not in package.json: each repository that installs this one
-          # from the throw-away registry would have to publish it first.
+          # The drawing, HUD and clock suites need the CLI, and the last one a sprite. They are not in package.json: each
+          # repository that installs this one from the throw-away registry would have to publish them first.
           cd "$RUNNER_TEMP"
           node "$GITHUB_WORKSPACE/.gwen-stack/scripts/stack/registry.mjs" run \
             --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE" \
             --publish https://github.com/gwenjs/cli \
+            --publish https://github.com/gwenjs/sprite \
             --publish https://github.com/gwenjs/renderer-html \
             --cmd "pnpm build" \
             --cmd "pnpm exec playwright install --with-deps chromium" \
             --cmd "pnpm test:e2e" \
-            --cmd "pnpm add -D @gwenjs/cli" \
+            --cmd "pnpm add -D @gwenjs/cli @gwenjs/sprite" \
             --cmd "pnpm test:drawing" \
             --cmd "pnpm test:hud" \
+            --cmd "pnpm test:clock" \
             --cmd "pnpm add -D @gwenjs/renderer-html@*" \
             --cmd "pnpm test:family" \
             --cmd "pnpm bench"
