@@ -55,7 +55,7 @@ With no `w` and no `h`, the size is that of the `frame`, or of the file: one uni
 ## Rules
 
 - A look follows its actor: its place, its rotation and its scale. An actor with no 2D transform is at (0, 0).
-- A look is hidden while its actor waits in its pool, while the game pauses it, and while its scene sleeps. Under a modal scene, it is still drawn. A look goes away with its actor.
+- A look is hidden while its actor waits in its pool, while the game pauses it, and while its scene sleeps. Under a modal scene, it is still drawn. A look made in the `enter` of a `useStates()` state does not see a pause of the actor: it stays drawn. A look goes away with its actor.
 - Each viewport shows the game with its own camera. In a viewport with no camera, or with a perspective one, (0, 0) is the middle of the viewport.
 - Nothing is drawn before the file is there. `preloadImage` gives a promise that ends when it is, or that rejects with `RENDERER:IMAGE_LOAD_FAILED`.
 - Return it from `onPreload`, and the first frame of the scene has its pictures. If a file is not there, the scene does not open: the game stays on the current one, with `CORE:SCENE_PRELOAD_FAILED`. For the first scene, the game does not start. With no preload, the scene opens, that look is not drawn, and the error is on `engine.errors`.

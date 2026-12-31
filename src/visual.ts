@@ -6,13 +6,18 @@
 import { useEntityId } from "#gwen/actor";
 import { onCleanup, useEngine, type GwenEngine } from "#gwen/core";
 import { useService } from "#gwen/system";
-import { checkHexColor, pictureOf, RendererErrorCodes, type Picture } from "@gwenjs/renderer-core";
+import {
+  checkHexColor,
+  pictureOf,
+  RendererErrorCodes,
+  useOwnerVisibility,
+  type Picture,
+} from "@gwenjs/renderer-core";
 import type { BoxLook, HexColor, ImageLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
 import type { Cut } from "./cuts.js";
 import { GwenRendererCanvasError, RendererCanvasErrorCodes, twoCopies } from "./errors.js";
 import { looksOf } from "./looks.js";
 import type { Drawing, Looks } from "./looks.js";
-import { followOwner } from "./owner.js";
 import type {} from "./types.js";
 
 export type { AssetRef, ImageLook } from "@gwenjs/schema";
@@ -96,7 +101,7 @@ function useLook<L extends VisualStyle>(
   };
   looks.add(drawing);
   onCleanup(drawing.end);
-  followOwner(engine, (shown) => {
+  useOwnerVisibility(name, (shown) => {
     present = shown;
     write();
   });

@@ -5,9 +5,9 @@
  */
 import { onCleanup, useEngine } from "#gwen/core";
 import { GwenContextError, GwenContextErrorCodes } from "@gwenjs/kit";
+import { useOwnerVisibility } from "@gwenjs/renderer-core";
 import type { HudEntry } from "@gwenjs/schema";
 import { twoCopies } from "./errors.js";
-import { followOwner } from "./owner.js";
 import { textsOf } from "./texts.js";
 import type {} from "./types.js";
 
@@ -32,7 +32,7 @@ export const useHudText: HudEntry["useHudText"] = (name, corner) => {
   if (texts === undefined) throw twoCopies("useHudText");
   const el = texts.add(name, corner);
   drop = () => el.remove();
-  followOwner(engine, (shown) => void (el.style.display = shown ? "" : "none"));
+  useOwnerVisibility("useHudText", (shown) => void (el.style.display = shown ? "" : "none"));
   let now = "";
   return {
     set(text) {
