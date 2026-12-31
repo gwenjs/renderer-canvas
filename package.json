@@ -41,6 +41,7 @@
     "test:e2e": "playwright test -c tests/e2e/playwright.config.ts",
     "test:drawing": "playwright test -c tests/drawing/playwright.config.ts",
     "test:hud": "playwright test -c tests/hud/playwright.config.ts",
+    "test:family": "playwright test -c tests/family/playwright.config.ts",
     "bench": "playwright test -c tests/bench/playwright.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "lint": "oxlint --config oxlint.json src tests fixtures scripts",

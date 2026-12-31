@@ -108,13 +108,14 @@ test("on a body with no height, the size stays from picture to picture, with no 
 for (const [name, css, seen] of [
   ["body is in the middle, with no height", "body { margin: 0 auto; width: 300px }", [50, 0, 300]],
   ["a min-height", "body { margin: 0; min-height: 100vh }", [0, 0, 400]],
-  ["a text, as the docs say", "body { margin: 0 } body::before { height: 18px }", [0, 0, 400, 18]],
-  ["a padding, as the docs say", "body { margin: 0; padding: 16px }", [0, 0, 400, 32]],
+  ["a text and no height", "body { margin: 0 } body::before { height: 18px }", [0, 0, 400]],
+  ["a padding and no height", "body { margin: 0; padding: 16px }", [0, 0, 400]],
 ] as const) {
   test(`the box of the canvas in a page with ${name}`, async ({ page }) => {
     await openWith(page, `body::before { content: ""; display: block } ${css}`);
-    const { x, y, size } = await look(page, 1);
-    expect([x, y, ...size]).toEqual([...seen.slice(0, 3), seen[3] ?? 300]);
+    const { x, y, size, given } = await look(page, 1);
+    expect([x, y, ...size]).toEqual([...seen, 300]);
+    expect(size).toEqual(given);
   });
 }
 
