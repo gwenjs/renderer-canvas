@@ -10,7 +10,7 @@ Utilisez un navigateur qui dessine en 2D sur un canvas, et fermez les pages qui 
 
 ### RENDERER_CANVAS:LOOK_NOT_DRAWN {#renderer-canvas-look-not-drawn}
 
-Le navigateur refuse de dessiner une apparence : son fichier est cassé depuis son chargement, ou une partie est trop grande pour un canvas. L'erreur est sur `engine.errors`, une fois par apparence, avec sa `cause`. Les autres sont dessinées. Un `set` essaie de nouveau : donnez une autre image, ou une partie plus petite.
+Le navigateur refuse de dessiner une apparence : son fichier est cassé depuis son chargement, une partie est trop grande pour un canvas, ou Safari ne peut pas la répéter. L'erreur est sur `engine.errors`, avec sa `cause` : une fois par apparence, pour chaque fichier et chaque cause. Les autres sont dessinées. Un `set` essaie de nouveau : donnez une autre image, ou une partie plus petite. Pour répéter un fichier SVG dans Safari, écrivez sa largeur (`width`) et sa hauteur (`height`), en pixels, dans le fichier.
 
 ### RENDERER_CANVAS:NOT_MOUNTED {#renderer-canvas-not-mounted}
 

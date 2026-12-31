@@ -10,7 +10,7 @@ Run in a browser that draws in 2D on a canvas, and close the pages that hold man
 
 ### RENDERER_CANVAS:LOOK_NOT_DRAWN {#renderer-canvas-look-not-drawn}
 
-The browser refuses to draw a look: its file is broken since it was loaded, or a part of it is too big for a canvas. The error is on `engine.errors`, once for a look, with its `cause`. The other looks are drawn. A `set` tries again: give the look another picture, or a smaller part.
+The browser refuses to draw a look: its file is broken since it was loaded, a part of it is too big for a canvas, or Safari cannot repeat it. The error is on `engine.errors`, with its `cause`: once for a look, for each file and each cause. The other looks are drawn. A `set` tries again: give the look another picture, or a smaller part. To repeat an SVG file in Safari, write its `width` and its `height`, in pixels, in the file.
 
 ### RENDERER_CANVAS:NOT_MOUNTED {#renderer-canvas-not-mounted}
 

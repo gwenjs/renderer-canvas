@@ -34,6 +34,8 @@ interface Kind<L extends VisualStyle> {
   copy(look: L): L;
   /** Makes ready what `paint` draws. `false`: there is nothing to draw. `again` runs it once more. */
   prepare?(now: L, engine: GwenEngine, looks: Looks, again: () => void): boolean;
+  /** The file of the look, for the message of a refusal. */
+  file?(now: L): string;
   free?(): void;
   paint(context: CanvasRenderingContext2D, now: L): void;
 }
@@ -46,7 +48,7 @@ function report(engine: GwenEngine, code: string, message: string, error: unknow
 function useLook<L extends VisualStyle>(
   name: string,
   look: L,
-  { copy, prepare, paint, free }: Kind<L>,
+  { copy, prepare, paint, file, free }: Kind<L>,
 ): (change: Partial<L>) => void {
   const entity = useEntityId(name);
   const engine = useEngine(name);
@@ -54,7 +56,8 @@ function useLook<L extends VisualStyle>(
   if (looks === undefined) throw twoCopies(name);
   let now = copy(look);
   let ended = false;
-  let told = false;
+  /** The refusals that were told: a game that goes back and forth between pictures gets no flood. */
+  let told: Set<string> | undefined;
   /** Its owner is on the screen. */
   let present = false;
   const drawing: Drawing = {
@@ -67,10 +70,13 @@ function useLook<L extends VisualStyle>(
     paint: (context) => paint(context, now),
     fail(cause) {
       drawing.shown = false;
-      if (told) return;
-      told = true;
+      const what = file ? `"${file(now)}"` : "a look";
+      const refusal = `${what} ${cause}`;
+      told ??= new Set();
+      if (told.has(refusal)) return;
+      told.add(refusal);
       const code = RendererCanvasErrorCodes.LOOK_NOT_DRAWN;
-      const message = "The browser refuses to draw a look.";
+      const message = `The browser refuses to draw ${what}.`;
       const error = new GwenRendererCanvasError(code, message, name, cause);
       // Later: a handler can end this actor, and take its look out of the list being drawn.
       queueMicrotask(() => report(engine, code, message, error));
@@ -168,6 +174,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   let [left, top, width, height] = [0, 0, 0, 0];
   const set = useLook<Image>("useImage", look, {
     copy: copyOfImage,
+    file: (now) => now.image.url,
     prepare(now, engine, looks, again) {
       if (now.image.url !== url) {
         const asked = pictureOf(engine, now.image);
@@ -217,7 +224,11 @@ export const useImage: VisualEntry["useImage"] = (look) => {
         tiles = context.createPattern(from, "repeat");
         tiles?.setTransform({ a: now.repeat[0] / sw, d: now.repeat[1] / sh, e: left, f: top });
       }
-      if (tiles === null) return;
+      // Safari does this with an SVG file that has no size.
+      if (tiles === null)
+        throw new Error(
+          "The browser cannot repeat it. An SVG file needs a width and a height, in pixels.",
+        );
       context.fillStyle = tiles;
       context.fillRect(left, top, width, height);
     },
