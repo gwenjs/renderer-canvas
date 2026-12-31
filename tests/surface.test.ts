@@ -32,20 +32,14 @@ it("on the render host: one canvas for each engine, its size, the end of an engi
   ).resolves.toBeUndefined();
 });
 
-/** Of each canvas: its pixels, then its box in the page. */
+/** The pixels of each canvas. happy-dom does not know the CSS of its box: `tests/e2e/size.pw.ts` reads it. */
 const sizesIn = (container: HTMLElement) =>
-  [...container.querySelectorAll("canvas")].map(({ width, height, style }) => [
-    [width, height],
-    [style.width, style.height],
-  ]);
+  [...container.querySelectorAll("canvas")].map(({ width, height }) => [width, height]);
 
 it("unuse takes the canvas out of the page, and the plugin can come back at the same size", async () => {
   const { engine, container, frame } = await openHost();
   const sizes = () => sizesIn(container);
-  const full = [
-    [1600, 1200],
-    ["800px", "600px"],
-  ];
+  const full = [1600, 1200];
   await engine.use(CanvasRendererPlugin());
   await frame();
   expect(sizes()).toEqual([full]);
@@ -56,18 +50,13 @@ it("unuse takes the canvas out of the page, and the plugin can come back at the 
   expect(sizes()).toEqual([full]);
 });
 
-it("a density that changes alone changes the pixels of the canvas, not its box", async () => {
+it("a density that changes alone changes the pixels of the canvas", async () => {
   const { engine, container, frame, resize } = await openHost();
   await engine.use(CanvasRendererPlugin());
   await frame();
   resize(800, 600, 1.5);
   await frame();
-  expect(sizesIn(container)).toEqual([
-    [
-      [1200, 900],
-      ["800px", "600px"],
-    ],
-  ]);
+  expect(sizesIn(container)).toEqual([[1200, 900]]);
 });
 
 it("keeps the rounded size until the browser counts the pixels, then takes its count, until the plugin leaves", async () => {
@@ -98,15 +87,14 @@ it("keeps the rounded size until the browser counts the pixels, then takes its c
   await frame();
   resize(386, 301, 1.25);
   await frame();
-  const box = ["386px", "301px"];
   // 482.5 by 376.25.
-  expect(sizesIn(container)).toEqual([[[483, 376], box]]);
+  expect(sizesIn(container)).toEqual([[483, 376]]);
   expect(counting.size).toBe(1);
   count(482, 377);
   // The picture of this frame is drawn: the next one takes the count.
-  expect(sizesIn(container)).toEqual([[[483, 376], box]]);
+  expect(sizesIn(container)).toEqual([[483, 376]]);
   await frame();
-  expect(sizesIn(container)).toEqual([[[482, 377], box]]);
+  expect(sizesIn(container)).toEqual([[482, 377]]);
   expect(clips.at(-1)).toEqual([0, 0, 482, 377]);
   // Once for each size of the game, not for each picture.
   const before = asked;
@@ -127,24 +115,38 @@ it("keeps the rounded size until the browser counts the pixels, then takes its c
     [0, 0, 242, 377],
     [242, 0, 240, 377],
   ]);
-  // The page hides the canvas, or a tool imitates another density.
+  // The page hides the canvas.
   count(0, 0);
-  count(386, 301);
   await frame();
-  expect(sizesIn(container)).toEqual([[[482, 377], box]]);
+  expect(sizesIn(container)).toEqual([[482, 377]]);
+  // Two pixels away on a side: gwen rounds the size of the element. Three: it is not the box of this game,
+  // as in a page that stretches it, or with a tool that imitates another density.
+  const seen: unknown[] = [];
+  for (const [width, height] of [
+    [481, 374],
+    [480, 376],
+    [485, 378],
+    [483, 379],
+    [386, 301],
+  ] as const) {
+    count(width, height);
+    await frame();
+    seen.push(...sizesIn(container));
+  }
+  const rounded = [483, 376];
+  expect(seen).toEqual([[481, 374], rounded, [485, 378], rounded, rounded]);
   // gwen gives another size before the next picture: the count was for the one before. 482.5 by 377.5.
   count(482, 376);
   resize(386, 302, 1.25);
   await frame();
-  const taller = ["386px", "302px"];
-  expect(sizesIn(container)).toEqual([[[483, 378], taller]]);
+  expect(sizesIn(container)).toEqual([[483, 378]]);
   // Counted, then gone before the next picture.
   count(482, 377);
   await engine.unuse("@gwenjs/renderer-canvas");
   expect(counting.size).toBe(0);
   await engine.use(CanvasRendererPlugin());
   await frame();
-  expect(sizesIn(container)).toEqual([[[483, 378], taller]]);
+  expect(sizesIn(container)).toEqual([[483, 378]]);
   expect(counting.size).toBe(1);
   count(482, 377);
   await close();

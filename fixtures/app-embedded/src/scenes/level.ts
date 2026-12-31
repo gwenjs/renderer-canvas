@@ -4,6 +4,7 @@ import {
   BrowserSizeProvider,
   RenderHostPlugin,
   ScreenPlugin,
+  StaticSizeProvider,
   useScreen,
 } from "@gwenjs/renderer-core";
 import { defineScene, onEnter } from "#gwen/scene";
@@ -22,9 +23,11 @@ export const Level = defineScene("level", () => {
       deep.style.height = "100%";
       container.firstElementChild?.append(deep);
     }
-    await engine.use(
-      ScreenPlugin(deep.isConnected ? { sizeProvider: BrowserSizeProvider(deep) } : {}),
-    );
+    // `?640x360`: the game has its own size, whatever its element has.
+    const [, width, height] = /^\?(\d+)x(\d+)$/.exec(location.search) ?? [];
+    const own = { width: Number(width), height: Number(height), dpr: devicePixelRatio };
+    const sizeProvider = deep.isConnected ? BrowserSizeProvider(deep) : StaticSizeProvider(own);
+    await engine.use(ScreenPlugin(deep.isConnected || width ? { sizeProvider } : {}));
     await engine.use(CanvasRendererPlugin());
     await engine.start();
     // The size that gwen gives to this game, in CSS pixels, for the tests.
