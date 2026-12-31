@@ -1,3 +1,4 @@
+import { HUD_TEXT_STYLE } from "@gwenjs/renderer-core";
 import type { HudEntry } from "@gwenjs/schema";
 
 type Corner = Parameters<HudEntry["useHudText"]>[1];
@@ -10,11 +11,6 @@ export interface Texts {
   /** The renderer ends. After an `unuse`, the owners of the texts live on: take the texts out of the page. */
   end(): void;
 }
-
-/** `:where` weighs nothing: one simple rule of the game wins, in any sheet. */
-const STYLE =
-  ":where([data-gwen-hud]){font:22px monospace;white-space:pre;color:#fff;" +
-  "text-shadow:1px 1px #000,-1px -1px #000,1px -1px #000,-1px 1px #000,0 0 3px #000}";
 
 const byService = /* @__PURE__ */ new WeakMap<object, Texts>();
 
@@ -34,7 +30,7 @@ export function createTexts(service: object, order: number): Texts {
     const place = Math.max(100, order + 1);
     el.style.cssText = `position:absolute;inset:0;z-index:${place};pointer-events:none`;
     const sheet = document.createElement("style");
-    sheet.textContent = STYLE;
+    sheet.textContent = HUD_TEXT_STYLE;
     el.append(sheet);
     for (const side of ["left", "right"] as const) {
       const corner = document.createElement("div");
