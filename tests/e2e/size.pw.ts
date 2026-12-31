@@ -104,7 +104,8 @@ test("on a body with no height, the size stays from picture to picture, with no 
   }
 });
 
-// The boxes that renderer-three has in these pages: see gwenjs/renderer-three#53.
+// The boxes that renderer-three has in these pages: see gwenjs/renderer-three#53, and
+// gwenjs/gwen#2336 for the text and the padding.
 for (const [name, css, seen] of [
   ["body is in the middle, with no height", "body { margin: 0 auto; width: 300px }", [50, 0, 300]],
   ["a min-height", "body { margin: 0; min-height: 100vh }", [0, 0, 400]],
