@@ -79,6 +79,7 @@ jobs:
             --cmd "pnpm test:drawing" \
             --cmd "pnpm test:hud" \
             --cmd "pnpm add -D @gwenjs/renderer-html@*" \
+            --cmd "pnpm test:family" \
             --cmd "pnpm bench"
       - name: Upload Playwright results
         if: failure()
