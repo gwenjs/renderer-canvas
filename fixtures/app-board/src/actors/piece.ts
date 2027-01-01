@@ -1,6 +1,7 @@
 import { defineActor, defineActorPool, onReset, useEntityId, useTransform } from "#gwen/actor";
 import { useEngine, useHook } from "#gwen/core";
 import { onUpdate } from "#gwen/system";
+import { getCurrentScope } from "@gwenjs/kit";
 import { useBox, useImage } from "@gwenjs/renderer-canvas/visual";
 import { lab, type PieceProps } from "../plugins/lab.js";
 
@@ -29,7 +30,10 @@ export const Piece = defineActor("Piece", (props: PieceProps) => {
     useHook("engine:render", () => void poses.read(ref, pose));
     lab.place = () => pose.x;
   }
+  const scope = getCurrentScope();
   return {
+    pause: () => scope?.pause(),
+    resume: () => scope?.resume(),
     looks: props.looks.map((look) => useBox(look)),
     images: (props.images ?? []).map((look) => useImage(look)),
   };

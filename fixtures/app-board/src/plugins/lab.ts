@@ -18,6 +18,9 @@ export interface BoardLab {
   /** Makes one actor in the board. The id is for `remove` and `change`. */
   add(props: PieceProps): Promise<number>;
   remove(id: number): void;
+  /** The game stops this actor, and lets it go on. */
+  pause(id: number): void;
+  resume(id: number): void;
   change(id: number, look: number, change: Partial<BoxLook>): void;
   changeImage(id: number, image: number, change: Partial<ImageLook>): void;
   /** Loads a picture. Resolves with the code of the failure, or with nothing. */
