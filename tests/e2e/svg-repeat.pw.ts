@@ -1,7 +1,7 @@
 /**
  * An SVG file that goes through a canvas, drawn by `useImage` in a built game: with `repeat`, with a `tint`, or a part
- * that is not hard. It is as sharp as the file drawn alone, whatever the density, the zoom and its size
- * (renderer-canvas#44).
+ * of it. It is as sharp as the file drawn alone, whatever the density, the zoom and its size (renderer-canvas#44), and
+ * nothing shows of what is beside a part (renderer-canvas#47).
  */
 import { expect, test } from "@playwright/test";
 import type { Browser, Page } from "@playwright/test";
@@ -19,6 +19,13 @@ const INK =
 const TINT = "#f80";
 const TINTED = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" viewBox="0 0 40 20"><rect width="40" height="20" fill="#111200"/>${INK.replace("#fc0", "#ff6d00").replace("#f0f", "#f00")}</svg>`;
 const SIZED = svg('width="40" height="20" viewBox="0 0 40 20"', INK);
+/** Parts of a file of 40 by 30: red, and blue around them. Two of them have edges that are not whole. */
+const PARTS = [
+  [0, 0, 20, 20],
+  [10, 5, 20, 20],
+  [0, 0, 20.5, 20],
+  [10.3, 5.3, 20.3, 20.3],
+] as const;
 const FILES: Record<string, string | Buffer> = {
   "drawing.svg": SIZED,
   "other.svg": SIZED,
@@ -31,10 +38,19 @@ const FILES: Record<string, string | Buffer> = {
   "odd.svg":
     '<svg xmlns="http://www.w3.org/2000/svg" width="41" height="21" viewBox="0 0 41 21"><rect width="41" height="21" fill="#124"/></svg>',
   "tinted.svg": TINTED,
+  // Their right half, and nothing else.
+  "right.svg": svg('width="20" height="20" viewBox="20 0 20 20"', INK),
+  "tinted-right.svg": TINTED.replace(
+    '"40" height="20" viewBox="0 0 40',
+    '"20" height="20" viewBox="20 0 20',
+  ),
   "wide.svg": svg('width="2000" height="1000" viewBox="0 0 40 20"', INK),
   "large.svg": svg('width="4000" height="2000" viewBox="0 0 40 20"', INK),
   "drawing.png": png(40, 20, (x, y) => [x * 6, y * 12, 90, 255]),
 };
+for (const [i, [x, y, w, h]] of PARTS.entries())
+  FILES[`part${i}.svg`] =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30" viewBox="0 0 40 30"><rect width="40" height="30" fill="#00f"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#f00"/></svg>`;
 const art = (name: string) => ({ kind: "image", key: name, url: `/art/${name}` }) as const;
 const DRAWING = art("drawing.svg");
 /** Under the looks: it tells the scale of the last frame. */
@@ -114,6 +130,8 @@ async function pixelsOf(page: Page, pieces: Parameters<typeof add>[1][]): Promis
 interface Case {
   readonly look: Omit<ImageLook, "repeat">;
   readonly copy: readonly [w: number, h: number];
+  /** The same picture, in a file that holds no more than it. */
+  readonly same?: ImageLook["image"];
 }
 
 /** How many pixels are not the same, when they are more than this share of the picture. */
@@ -127,7 +145,7 @@ function differ(drawn: number[], wanted: number[], share = 0): string {
 }
 
 /** How many pixels of two copies by two are not those of four looks, one for each copy. */
-async function wrong(page: Page, { look, copy: [w, h] }: Case): Promise<string> {
+async function wrong(page: Page, { look, copy: [w, h], same }: Case): Promise<string> {
   const wall = { ...look, w: w * 2, h: h * 2, repeat: [w, h] } as const;
   const drawn = await pixelsOf(page, [{ images: [wall] }]);
   const places = [
@@ -136,8 +154,7 @@ async function wrong(page: Page, { look, copy: [w, h] }: Case): Promise<string> 
     [-w / 2, h / 2],
     [w / 2, h / 2],
   ] as const;
-  // Hard: with a `frame`, the look then draws the file itself.
-  const alone = { ...look, w, h, pixelated: true } as const;
+  const alone = same ? { image: same, w, h } : { ...look, w, h };
   const wanted = await pixelsOf(
     page,
     places.map((at) => ({ at, images: [alone] })),
@@ -150,7 +167,7 @@ const CASES: Record<string, Case> = {
   "copies of the size of the file": { look: { image: DRAWING }, copy: [40, 20] },
   "larger copies": { look: { image: DRAWING }, copy: [80, 40] },
   "smaller copies": { look: { image: DRAWING }, copy: [20, 10] },
-  "a part": { look: { image: DRAWING, frame: FRAME }, copy: [20, 20] },
+  "a part": { look: { image: DRAWING, frame: FRAME }, copy: [20, 20], same: art("right.svg") },
   "a flip": { look: { image: DRAWING, flipX: true }, copy: [40, 20] },
   "a file with no size": { look: { image: art("bare.svg") }, copy: [40, 20] },
   "a data: url": {
@@ -159,6 +176,7 @@ const CASES: Record<string, Case> = {
   },
 };
 
+const RIGHT = art("right.svg");
 /**
  * A look, and one that draws the same picture from the file itself. Between two powers of two, the canvas is made
  * smaller: a few pixels are not the same, on the oblique sides.
@@ -175,28 +193,30 @@ const ALONE: Record<string, readonly [look: ImageLook, same: ImageLook]> = {
   ],
   "a tint and a part": [
     { image: DRAWING, tint: TINT, frame: FRAME, flipX: true },
-    { image: art("tinted.svg"), frame: FRAME, flipX: true, pixelated: true },
+    { image: art("tinted-right.svg"), flipX: true },
   ],
   "a tint that repeats": [
     { image: DRAWING, tint: TINT, w: 120, h: 60, repeat: [40, 20] },
     { image: art("tinted.svg"), w: 120, h: 60, repeat: [40, 20] },
   ],
-  "a soft part": [
-    { image: DRAWING, frame: FRAME },
-    { image: DRAWING, frame: FRAME, pixelated: true },
-  ],
+  "a soft part": [{ image: DRAWING, frame: FRAME }, { image: RIGHT }],
   "a soft part, larger": [
     { image: DRAWING, frame: FRAME, w: 80 },
-    { image: DRAWING, frame: FRAME, w: 80, pixelated: true },
+    { image: RIGHT, w: 80 },
   ],
   "a soft part, near: three times larger": [
     { image: DRAWING, frame: FRAME, w: 60 },
+    { image: RIGHT, w: 60 },
+  ],
+  "a hard part": [{ image: DRAWING, frame: FRAME, pixelated: true }, { image: RIGHT }],
+  "a hard part, near: three times larger": [
     { image: DRAWING, frame: FRAME, w: 60, pixelated: true },
+    { image: RIGHT, w: 60 },
   ],
 };
 
 for (const density of [1, 2]) {
-  test(`an SVG with a tint, or a soft part of it, is as sharp as the file, at density ${density}`, async ({
+  test(`an SVG with a tint, or a part of it, is as sharp as the file, at density ${density}`, async ({
     browser,
   }) => {
     const page = await open(browser, density);
@@ -232,6 +252,39 @@ for (const density of [1, 2]) {
         }
       }
       expect(found).toEqual(wanted);
+      expect(await call(page, "errors")).toEqual([]);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test(`nothing shows of what is beside a part of an SVG, at density ${density}`, async ({
+    browser,
+  }) => {
+    const page = await open(browser, density);
+    try {
+      await add(page, { looks: [{ w: 2000, h: 1200, color: "#000" }] });
+      // A column for each part, soft then hard, and a row for each place between two pixels.
+      for (const [i, frame] of PARTS.entries())
+        for (const hard of [0, 1])
+          for (const [row, off] of [0, 0.3, 0.5].entries())
+            await add(page, {
+              at: [(i * 2 + hard) * 26 - 91 + off, row * 26 - 26 + off],
+              images: [{ image: art(`part${i}.svg`), frame, pixelated: hard === 1 }],
+            });
+      const seen: Record<string, number> = {};
+      for (const zoom of [0.4, 1, 1.37, 2, 2.6]) {
+        await zoomTo(page, zoom, density);
+        const { width, pixels } = await picture(page);
+        expect(pixels.filter((one) => one >> 16 > 200).length).toBeGreaterThan(1000 * zoom ** 2);
+        for (const [at, one] of pixels.entries()) {
+          if ((one & 255) <= 8) continue;
+          const column = Math.floor((((at % width) - width / 2) / zoom / density + 104) / 26);
+          const name = `${PARTS[column >> 1]?.join()}${column % 2 ? ", hard" : ""}, zoom ${zoom}`;
+          seen[name] = (seen[name] ?? 0) + 1;
+        }
+      }
+      expect(seen, "pixels with the blue that is around the part").toEqual({});
       expect(await call(page, "errors")).toEqual([]);
     } finally {
       await page.close();
@@ -401,6 +454,28 @@ test("a zoom that goes and comes makes few canvases for a tint, and another tint
   }
 });
 
+test("a hard part of an SVG shares the canvas of a soft one, and has none above 16 MB", async ({
+  browser,
+}) => {
+  const page = await open(browser, 1);
+  try {
+    const part = { image: DRAWING, frame: FRAME } as const;
+    const one = await add(page, { images: [part] });
+    const two = await add(page, { images: [{ ...part, pixelated: true }] });
+    expect(await held(page)).toEqual(["20x20"]);
+    await call(page, "remove", one);
+    expect(await held(page)).toEqual(["20x20"]);
+    await call(page, "remove", two);
+    expect(await held(page)).toEqual([]);
+    const large = { image: art("large.svg"), frame: [0, 0, 3000, 2000], pixelated: true } as const;
+    await add(page, { images: [large] });
+    expect(await held(page)).toEqual([]);
+    expect(await call(page, "errors")).toEqual([]);
+  } finally {
+    await page.close();
+  }
+});
+
 test("a PNG with a tint, and a soft part of it, keep their one canvas in the pixels of the file", async ({
   browser,
 }) => {
@@ -412,6 +487,8 @@ test("a PNG with a tint, and a soft part of it, keep their one canvas in the pix
       images: [
         { image, tint: TINT },
         { image, frame: FRAME },
+        // This one has none.
+        { image, frame: FRAME, pixelated: true },
       ],
     });
     await call(page, "look", 0, 3);
