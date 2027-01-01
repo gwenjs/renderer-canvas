@@ -10,7 +10,6 @@ import {
   checkHexColor,
   getPictureName,
   pictureOf,
-  RendererErrorCodes,
   useOwnerVisibility,
   type Picture,
 } from "@gwenjs/renderer-core";
@@ -20,6 +19,7 @@ import type { Cut, Cuts } from "./cuts.js";
 import { GwenRendererCanvasError, RendererCanvasErrorCodes, twoCopies } from "./errors.js";
 import { looksOf } from "./looks.js";
 import type { Drawing, Looks } from "./looks.js";
+import { askPicture, report } from "./pictures.js";
 import type {} from "./types.js";
 import { createStretch, createTiles, fits, isVector, keepsRatio, tryRatio } from "./vectors.js";
 import type { Stretch, Tiles } from "./vectors.js";
@@ -42,10 +42,6 @@ interface Kind<L extends VisualStyle> {
   file?(now: L): ImageLook["image"];
   free?(): void;
   paint(context: CanvasRenderingContext2D, now: L): void;
-}
-
-function report(engine: GwenEngine, code: string, message: string, error: unknown): void {
-  engine.errors.emit({ level: "error", code, message, source: "@gwenjs/renderer-canvas", error });
 }
 
 /** Draw one look at the actor of the factory. Returns what changes it. */
@@ -162,9 +158,6 @@ function sizeOf({ w, h, repeat }: Image, fw: number, fh: number): readonly [w: n
   return [w ?? (h === undefined ? fw : (h * fw) / fh), h ?? (w === undefined ? fh : (w * fh) / fw)];
 }
 
-/** The pictures whose failure was told: one report for each request, whatever the number of looks. */
-const told = /* @__PURE__ */ new WeakSet<Picture>();
-
 /** Draws a picture, or a part of it, at the pose of the actor. Call it in the factory of the actor. */
 export const useImage: VisualEntry["useImage"] = (look) => {
   // Fixed for the life of the look.
@@ -197,18 +190,12 @@ export const useImage: VisualEntry["useImage"] = (look) => {
       const { image } = now;
       if (image.url !== url) {
         tryRatio(image.url);
-        const asked = pictureOf(engine, image);
-        [url, picture, copied, stretched, vector] = [image.url, asked, "", "", undefined];
+        // `again` prepares the picture of now, which may be another one since.
+        picture = askPicture(engine, image, () => live, again);
+        [url, copied, stretched, vector] = [image.url, "", "", undefined];
         stretch?.free();
         sharp?.free();
         stretch = sharp = undefined;
-        // `again` prepares the picture of now, which may be another one since.
-        asked.ready.then(asked.source ? undefined : again, (error: unknown) => {
-          if (!live || told.has(asked)) return;
-          told.add(asked);
-          const message = `The picture "${getPictureName(image)}" is not drawn.`;
-          report(engine, RendererErrorCodes.IMAGE_LOAD_FAILED, message, error);
-        });
       }
       const source = picture?.source;
       const old = cut;
