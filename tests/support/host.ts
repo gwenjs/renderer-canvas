@@ -18,7 +18,8 @@ export async function openHost({ scenes = false } = {}) {
   const container = document.createElement("div");
   open.push({ handle, container });
   document.body.appendChild(container);
-  const errors: { readonly code: string; readonly error?: unknown }[] = [];
+  const errors: { readonly code: string; readonly message: string; readonly error?: unknown }[] =
+    [];
   handle.engine.errors.on((event) => errors.push(event));
   await handle.engine.use(RenderHostPlugin({ container }));
   const sizeProvider = MockSizeProvider({ width: 800, height: 600, dpr: 2 });
