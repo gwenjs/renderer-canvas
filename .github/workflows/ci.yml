@@ -26,7 +26,7 @@ jobs:
 
   # The pixels of a built game.
   e2e:
-    name: Chromium (Playwright)
+    name: Browsers (Playwright)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -62,7 +62,7 @@ jobs:
           repository: gwenjs/gwen
           run-id: ${{ steps.stack-run.outputs.run-id }}
           github-token: ${{ github.token }}
-      - name: Install the stack, build, run the Chromium specs
+      - name: Install the stack, build, run the browser specs
         run: |
           # Not the checkout: a stale .npmrc in the working directory breaks npm publish.
           # The drawing, HUD and clock suites need the CLI, and the last one a sprite. They are not in package.json: each
@@ -74,7 +74,7 @@ jobs:
             --publish https://github.com/gwenjs/sprite \
             --publish https://github.com/gwenjs/renderer-html \
             --cmd "pnpm build" \
-            --cmd "pnpm exec playwright install --with-deps chromium" \
+            --cmd "pnpm exec playwright install --with-deps chromium firefox webkit" \
             --cmd "pnpm test:e2e" \
             --cmd "pnpm add -D @gwenjs/cli @gwenjs/sprite" \
             --cmd "pnpm test:drawing" \
