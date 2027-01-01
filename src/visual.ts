@@ -15,6 +15,7 @@ import {
   type Picture,
 } from "@gwenjs/renderer-core";
 import type { BoxLook, HexColor, ImageLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
+import { copiesOf, smoothsPatterns, type Copies } from "./copies.js";
 import type { Cut } from "./cuts.js";
 import { GwenRendererCanvasError, RendererCanvasErrorCodes, twoCopies } from "./errors.js";
 import { looksOf } from "./looks.js";
@@ -173,6 +174,9 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   // What `paint` draws. It allocates nothing, but the tiles at its first call after a change.
   let from: CanvasImageSource | undefined;
   let tiles: CanvasPattern | null | undefined;
+  // The copies that `from` holds, in a browser that smooths a pattern, and the look they are for.
+  let copies: Copies | undefined;
+  let copied = "";
   let [sx, sy, sw, sh] = [0, 0, 0, 0];
   let [left, top, width, height] = [0, 0, 0, 0];
   const set = useLook<Image>("useImage", look, {
@@ -182,7 +186,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
       const { image } = now;
       if (image.url !== url) {
         const asked = pictureOf(engine, image);
-        [url, picture] = [image.url, asked];
+        [url, picture, copied] = [image.url, asked, ""];
         // `again` prepares the picture of now, which may be another one since.
         asked.ready.then(asked.source ? undefined : again, (error: unknown) => {
           if (!live || told.has(asked)) return;
@@ -207,9 +211,20 @@ export const useImage: VisualEntry["useImage"] = (look) => {
         if (now.flipY === true) top = -top - height;
         // The browser smooths a part with the pixels around it in the file, unless it is cut.
         const part = now.frame !== undefined && (smooth || repeat !== undefined);
-        if (part || tint !== undefined) cut = looks.cuts(source, frame, tint);
+        const held = copies;
+        copies = undefined;
+        if (repeat && !smooth && smoothsPatterns(source.ownerDocument)) {
+          const needed = [Math.ceil(width / repeat[0]), Math.ceil(height / repeat[1])] as const;
+          const same = `${frame.join()} ${tint} ${repeat.join()}`;
+          const least = held && same === copied ? held : ([1, 1] as const);
+          copies = copiesOf(Math.ceil(frame[2]), Math.ceil(frame[3]), needed, least);
+          copied = same;
+        }
+        const several = copies !== undefined && Math.max(...copies) > 1;
+        if (part || several || tint !== undefined) cut = looks.cuts(source, frame, tint, copies);
         from = cut?.canvas ?? source;
-        [sx, sy, sw, sh] = cut ? [0, 0, cut.canvas.width, cut.canvas.height] : frame;
+        [sx, sy, sw, sh] = cut ? [0, 0, Math.ceil(frame[2]), Math.ceil(frame[3])] : frame;
+        if (copies && repeat) [sw, sh] = [(sw * width) / repeat[0], (sh * height) / repeat[1]];
         return true;
       } finally {
         // After the new one is taken: it can be the same.
@@ -220,7 +235,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
       context.imageSmoothingEnabled = smooth;
       context.scale(now.flipX === true ? -1 : 1, now.flipY === true ? -1 : 1);
       if (from === undefined) return;
-      if (now.repeat === undefined) {
+      if (now.repeat === undefined || copies !== undefined) {
         context.drawImage(from, sx, sy, sw, sh, left, top, width, height);
         return;
       }
