@@ -43,8 +43,9 @@ it("installs the plugin of the package, with the options of the game", async () 
   ]);
 });
 
-it("is what #gwen/hud and #gwen/visual lead to", () => {
+it("is what #gwen/backdrop, #gwen/hud and #gwen/visual lead to", () => {
   expect(rendererCanvas.implements).toEqual({
+    backdrop: "@gwenjs/renderer-canvas/backdrop",
     hud: "@gwenjs/renderer-canvas/hud",
     visual: "@gwenjs/renderer-canvas/visual",
   });

@@ -32,6 +32,11 @@ export const FILES: Record<string, Buffer> = {
   "short.png": png(31, 31, (x, y) => COLOURS[y > 15 ? 1 : x > 15 ? 2 : 0] ?? [0, 0, 0, 0]),
   "large.png": png(64, 64, () => [0, 0, 255, 255]),
   "big.png": png(256, 256, () => [0, 0, 255, 255]),
+  // Scenery: no pixel of it is clear or has red.
+  "hills.png": png(300, 200, (x, y) => [0, x % 250, y, 255]),
+  "dots.png": png(5, 7, (x, y) => [0, x * 50, y * 30, 255]),
+  // Its left half is green, its right half is blue.
+  "halves.png": png(100, 40, (x) => (x < 50 ? [0, 255, 0, 255] : [0, 0, 255, 255])),
 };
 export const art = (name: string) => ({ kind: "image", key: name, url: `/art/${name}` }) as const;
 
@@ -74,7 +79,7 @@ export async function add(page: Page, drawn: Drawn): Promise<number> {
             .catch(() => {}),
         ),
       ),
-    (drawn.maps ?? []).map(({ image }) => image.url),
+    [...(drawn.maps ?? []), ...(drawn.scenery ?? [])].map(({ image }) => image.url),
   );
   return call(page, "add", drawn);
 }
@@ -134,11 +139,11 @@ export const ZOOMS = [0.75, 1, 1.25, 1.5, 2, 3.7];
 export const FRACTIONS = [0, 0.1, 0.25, 1 / 3, 0.5];
 
 /** At each zoom and each fraction of a place: how many pixels of the canvas are wrong. */
-export async function sweep(page: Page, half: boolean): Promise<string[]> {
+export async function sweep(page: Page, half: boolean, turn = 0): Promise<string[]> {
   const seen: string[] = [];
   for (const zoom of ZOOMS) {
     for (const fraction of FRACTIONS) {
-      await call(page, "look", [13 + fraction, 5 + fraction, zoom]);
+      await call(page, "look", [13 + fraction, 5 + fraction, zoom, turn]);
       await call(page, "drawn");
       const [wrong, total] = await page
         .locator("canvas")
@@ -159,6 +164,19 @@ export async function sweep(page: Page, half: boolean): Promise<string[]> {
   }
   return seen;
 }
+
+/** What covers the view at any place. */
+export const COVERS = {
+  hard: {
+    maps: [{ grid: GREENS, image: art("green.png"), pixelated: true, at: [-1607.3, -388.3] }],
+  },
+  smooth: { maps: [{ grid: GREENS, image: art("green.png"), at: [-1607.3, -388.3] }] },
+  glass: { maps: [{ grid: block(200, 50), image: art("glass.png"), at: [-1607.3, -388.3] }] },
+  hills: { scenery: [{ image: art("hills.png"), repeat: "both", at: [-7.3, 11.7] }] },
+  dots: {
+    scenery: [{ image: art("dots.png"), repeat: "both", pixelated: true, at: [-7.3, 11.7] }],
+  },
+} as const satisfies Record<string, Drawn>;
 
 /** Wider than two chunks, not symmetric, with holes. */
 export const DATA: TileGrid = {

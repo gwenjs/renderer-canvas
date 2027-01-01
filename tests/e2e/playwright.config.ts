@@ -25,7 +25,7 @@ export default defineConfig({
     { name: "webkit", testMatch: ELSEWHERE, use: { browserName: "webkit" } },
   ],
   // The empty game on the base URL, the board of looks, the texts, a game in an element of its page,
-  // a game on a development server, then the maps of tiles.
+  // a game on a development server, the maps of tiles, then one with physics.
   webServer: [
     { fixture: "app-empty", port: 4190 },
     { fixture: "app-board", port: 4191 },
@@ -33,6 +33,7 @@ export default defineConfig({
     { fixture: "app-embedded", port: 4196 },
     { fixture: "app-linked", port: "4194 dev" },
     { fixture: "app-backdrop", port: 4198 },
+    { fixture: "app-level", port: 4199 },
   ].map(({ fixture, port }) => ({
     command: `node scripts/e2e-game.mjs ${fixture} ${port}`,
     cwd: root,
