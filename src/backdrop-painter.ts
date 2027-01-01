@@ -72,6 +72,12 @@ const WIDEST = 1024;
 const MOST = 16_777_216;
 /** A picture that repeats is held as many times as it takes to be this wide: fewer draws in a frame. */
 const COPIED = 256;
+/**
+ * The same on both axes, where the draws multiply: 1024 pixels on a side at most, 4 MB. A picture of 256 by 256,
+ * seen from far (zoom 0.1, 1920 by 1080), took 6.28 ms of work in a frame when held on 256 pixels, and 1.87 to
+ * 2.12 ms on 1024 (Chromium, Apple M4 Max).
+ */
+const COPIED_ON_BOTH = 1024;
 /** The side of the canvas of a camera that turns. Safari on iOS refused more than 4096 x 4096 pixels. */
 const STRAIGHT = 4096;
 
@@ -291,8 +297,12 @@ export function createBackdropPainter(): BackdropPainter {
         x: repeat === "x" || repeat === "both",
         y: repeat === "y" || repeat === "both",
       };
-      const width = naturalWidth * (endless.x ? Math.ceil(COPIED / naturalWidth) : 1);
-      const height = naturalHeight * (endless.y ? Math.ceil(COPIED / naturalHeight) : 1);
+      const times = (side: number): number =>
+        repeat === "both"
+          ? Math.max(1, Math.floor(COPIED_ON_BOTH / side))
+          : Math.ceil(COPIED / side);
+      const width = naturalWidth * (endless.x ? times(naturalWidth) : 1);
+      const height = naturalHeight * (endless.y ? times(naturalHeight) : 1);
       let copies: HTMLCanvasElement | undefined;
       if (width > naturalWidth || height > naturalHeight) {
         copies = source.ownerDocument.createElement("canvas");
