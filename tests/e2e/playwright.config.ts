@@ -1,6 +1,9 @@
 import path from "node:path";
 import { defineConfig } from "@playwright/test";
 
+/** The suites of Firefox and WebKit too. */
+const ELSEWHERE = ["**/svg-size.pw.ts", "**/repeat.pw.ts", "**/backdrop.pw.ts"];
+
 const root = path.resolve(import.meta.dirname, "../..");
 
 export default defineConfig({
@@ -16,12 +19,12 @@ export default defineConfig({
     // What each browser does its own way: the size of an SVG that says none, and a pattern that is enlarged.
     {
       name: "firefox",
-      testMatch: ["**/svg-size.pw.ts", "**/repeat.pw.ts"],
+      testMatch: ELSEWHERE,
       use: { browserName: "firefox" },
     },
     {
       name: "webkit",
-      testMatch: ["**/svg-size.pw.ts", "**/repeat.pw.ts"],
+      testMatch: ELSEWHERE,
       use: { browserName: "webkit" },
     },
   ],
@@ -33,6 +36,7 @@ export default defineConfig({
     { fixture: "app-hud", port: 4195 },
     { fixture: "app-embedded", port: 4196 },
     { fixture: "app-linked", port: "4194 dev" },
+    { fixture: "app-backdrop", port: 4198 },
   ].map(({ fixture, port }) => ({
     command: `node scripts/e2e-game.mjs ${fixture} ${port}`,
     cwd: root,
