@@ -15,7 +15,7 @@ import {
 } from "@gwenjs/renderer-core";
 import type { BoxLook, HexColor, ImageLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
 import { copiesOf, smoothsPatterns, type Copies } from "./copies.js";
-import type { Cut, Cuts } from "./cuts.js";
+import { createCuts, type Cut, type Cuts } from "./cuts.js";
 import { GwenRendererCanvasError, RendererCanvasErrorCodes, twoCopies } from "./errors.js";
 import { looksOf } from "./looks.js";
 import type { Drawing, Looks } from "./looks.js";
@@ -160,13 +160,12 @@ function sizeOf({ w, h, repeat }: Image, fw: number, fh: number): readonly [w: n
 
 /** Draws a picture, or a part of it, at the pose of the actor. Call it in the factory of the actor. */
 export const useImage: VisualEntry["useImage"] = (look) => {
-  // Fixed for the life of the look.
-  const smooth = look.pixelated !== true;
+  const smooth = look.pixelated !== true; // Fixed for the life of the look.
   let url: string | undefined;
   let picture: Picture | undefined;
   let live = true;
   let cut: Cut | undefined;
-  // What `paint` draws. It allocates nothing, but the tiles at its first call after a change.
+  // What `paint` drew last. It allocates nothing, but the tiles at its first call after a change, or after a loss.
   let from: CanvasImageSource | undefined;
   let tiles: CanvasPattern | null | undefined;
   // The copies that `from` holds, in a browser that smooths a pattern, and the look they are for.
@@ -188,6 +187,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
     file: (now) => now.image,
     prepare(now, engine, looks, again) {
       const { image } = now;
+      cuts = looks.cuts ??= createCuts();
       if (image.url !== url) {
         tryRatio(image.url);
         // `again` prepares the picture of now, which may be another one since.
@@ -238,17 +238,16 @@ export const useImage: VisualEntry["useImage"] = (look) => {
           sharp?.free();
           sharp = undefined;
         }
-        if (sharpens) sharp ??= createTiles(looks.cuts, source, frame, tint);
+        if (sharpens) sharp ??= createTiles(cuts, source, frame, tint);
         sharpened = same;
         sharp?.place(copy[0], copy[1], left, top);
-        if (inPixels && !sharp) cut = looks.cuts(source, frame, tint, copies);
-        from = cut?.canvas ?? source;
+        if (inPixels && !sharp) cut = cuts(source, frame, tint, copies);
         // A `set` of something else keeps the canvas.
         if (inPixels || repeat || frame.join() !== stretched) {
           stretch?.free();
           stretch = undefined;
         }
-        [cuts, stretched] = [looks.cuts, frame.join()];
+        stretched = frame.join();
         [sx, sy, sw, sh] = cut ? [0, 0, Math.ceil(frame[2]), Math.ceil(frame[3])] : frame;
         if (copies && repeat) [sw, sh] = [(sw * width) / repeat[0], (sh * height) / repeat[1]];
         return true;
@@ -260,6 +259,10 @@ export const useImage: VisualEntry["useImage"] = (look) => {
     paint(context, now) {
       context.imageSmoothingEnabled = smooth;
       context.scale(now.flipX === true ? -1 : 1, now.flipY === true ? -1 : 1);
+      const source = picture?.source;
+      const held = cut?.canvas ?? source;
+      if (held !== from) tiles = undefined;
+      from = held;
       if (from === undefined) return;
       const sharpest = now.repeat === undefined ? sharp?.canvasFor(context) : undefined;
       if (sharpest) {
@@ -268,7 +271,6 @@ export const useImage: VisualEntry["useImage"] = (look) => {
         context.drawImage(sharpest, left, top, width, height);
         return;
       }
-      const source = picture?.source;
       if (keepsRatio && cuts && source && from === source && now.repeat === undefined) {
         stretch ??= createStretch(cuts, source, [sx, sy, sw, sh]);
         const canvas = stretch.canvasFor(context, width, height);
@@ -297,9 +299,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
     },
     free() {
       live = false;
-      cut?.free();
-      stretch?.free();
-      sharp?.free();
+      for (const one of [cut, stretch, sharp]) one?.free();
     },
   });
   return { set };
