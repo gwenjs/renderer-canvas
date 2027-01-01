@@ -7,6 +7,7 @@ import type {
   TransformRef2D,
   TransformSample2D,
 } from "@gwenjs/schema";
+import type { Backdrops } from "./backdrops.js";
 import { createCuts, type Cuts } from "./cuts.js";
 
 export type LookSource = Pick<GwenEngineBase, "inject" | "tryInject">;
@@ -31,6 +32,8 @@ export interface Drawing {
 export interface Looks {
   readonly poses: TransformReader2D;
   readonly cuts: Cuts;
+  /** The backdrops, once the game has one. */
+  backdrops?: Backdrops;
   nextRank(): number;
   add(drawing: Drawing): void;
   drop(drawing: Drawing): void;
@@ -107,6 +110,7 @@ export function createLooks(service: object, engine: LookSource): Looks {
     // gwen gives whole pixels. The canvas can have a few pixels more or less than the game.
     context.rect(x, y, box.endX(x + width) - x, box.endY(y + height) - y);
     context.clip();
+    looks.backdrops?.draw(context, { x, y, width, height }, from, false);
     const [e, f] = [x + width / 2, y + height / 2];
     if (typeof from === "number") {
       drawAll(context, { a: from, b: 0, c: 0, d: from, e, f });
@@ -118,6 +122,7 @@ export function createLooks(service: object, engine: LookSource): Looks {
       const [c, d] = [across * (v[4] ?? 0), down * (v[5] ?? 0)];
       drawAll(context, { a, b, c, d, e: across * (v[12] ?? 0) + e, f: down * (v[13] ?? 0) + f });
     }
+    looks.backdrops?.draw(context, { x, y, width, height }, from, true);
     context.restore();
   };
 
@@ -133,8 +138,12 @@ export function createLooks(service: object, engine: LookSource): Looks {
       drawings.splice(drawings.indexOf(drawing), 1);
     },
     sort: () => void (sorted = false),
-    end: () => [...drawings].forEach((drawing) => drawing.end()),
+    end() {
+      [...drawings].forEach((drawing) => drawing.end());
+      looks.backdrops?.end();
+    },
     draw(context, views, box) {
+      looks.backdrops?.beginPicture();
       if (!sorted) drawings.sort((one, other) => one.order - other.order || one.rank - other.rank);
       sorted = true;
       // In the order of the viewports: a small one over a big one is drawn after it.
