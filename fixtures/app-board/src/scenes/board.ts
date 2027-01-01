@@ -32,6 +32,15 @@ export const Board = defineScene(
       new Promise((done) => asked.push(() => done(ids.push(make()) - 1)));
     lab.add = (props) => made(() => pieces.spawn(props));
     lab.remove = (id) => pieces.despawn(idOf(id));
+    // The lookup does not find a paused actor: keep what makes it go on.
+    const paused = new Map<number, () => void>();
+    lab.pause = (id) => {
+      const piece = lookup.get(idOf(id));
+      if (!piece) throw new Error(`no piece ${id} that is awake`);
+      paused.set(id, piece.resume);
+      piece.pause();
+    };
+    lab.resume = (id) => paused.get(id)?.();
     lab.change = (id, look, change) => lookup.get(idOf(id))?.looks[look]?.set(change);
     lab.changeImage = (id, image, change) => lookup.get(idOf(id))?.images[image]?.set(change);
     lab.preload = (url) =>

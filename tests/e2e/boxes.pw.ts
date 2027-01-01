@@ -1,5 +1,6 @@
 /** `useBox` of `@gwenjs/renderer-canvas/visual`, read on the pixels of a built game in Chromium. */
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { BACK, add, call } from "./board.js";
 import { colours } from "./screen.js";
 
@@ -207,6 +208,51 @@ test("an actor given back to its pool under a modal is not drawn, and is drawn a
   ).toEqual([BACK, BLUE]);
   await call(page, "retake", props);
   expect(await colours(page, [[0, 0]])).toEqual([GREEN]);
+});
+
+/** A paused actor, and one that goes on beside it. */
+const PAIR = [
+  [0, 0],
+  [100, 0],
+] as const;
+async function pair(page: Page): Promise<number> {
+  const id = await add(page, { looks: [{ w: 40, h: 40, color: GREEN }] });
+  await add(page, { at: [100, 0], looks: [{ w: 40, h: 40, color: BLUE }] });
+  expect(await colours(page, PAIR)).toEqual([GREEN, BLUE]);
+  return id;
+}
+
+test("a paused actor stays hidden under a menu, and is drawn once it goes on, before the menu closes", async ({
+  page,
+}) => {
+  const id = await pair(page);
+  await call(page, "pause", id);
+  expect(await colours(page, PAIR), "paused").toEqual([BACK, BLUE]);
+  await call(page, "push", "menu");
+  expect(await colours(page, PAIR), "paused, under the menu").toEqual([BACK, BLUE]);
+  await call(page, "resume", id);
+  expect(await colours(page, PAIR), "under the menu").toEqual([GREEN, BLUE]);
+  await call(page, "back");
+  expect(await colours(page, PAIR), "the menu is closed").toEqual([GREEN, BLUE]);
+});
+
+test("an actor paused before a menu or under it is not drawn when the menu closes", async ({
+  page,
+}) => {
+  const id = await pair(page);
+  await call(page, "pause", id);
+  await call(page, "push", "menu");
+  await call(page, "back");
+  expect(await colours(page, PAIR), "paused before").toEqual([BACK, BLUE]);
+  await call(page, "resume", id);
+  expect(await colours(page, PAIR), "it goes on").toEqual([GREEN, BLUE]);
+  await call(page, "push", "menu");
+  await call(page, "pause", id);
+  expect(await colours(page, PAIR), "paused under the menu").toEqual([BACK, BLUE]);
+  await call(page, "back");
+  expect(await colours(page, PAIR), "then the menu is closed").toEqual([BACK, BLUE]);
+  await call(page, "resume", id);
+  expect(await colours(page, PAIR), "it goes on again").toEqual([GREEN, BLUE]);
 });
 
 test("the boxes of an actor leave with it", async ({ page }) => {
