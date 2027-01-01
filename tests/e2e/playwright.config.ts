@@ -2,12 +2,13 @@ import path from "node:path";
 import { defineConfig } from "@playwright/test";
 
 const root = path.resolve(import.meta.dirname, "../..");
-/** What each browser does its own way: the size and the ratio of an SVG, and a pattern that is enlarged. */
+/** What each browser does its own way: an SVG, a pattern that is enlarged, and the sides of a tile. */
 const ELSEWHERE = [
   "**/svg-size.pw.ts",
   "**/svg-repeat.pw.ts",
   "**/svg-stretch.pw.ts",
   "**/repeat.pw.ts",
+  "**/backdrop*.pw.ts",
 ];
 
 export default defineConfig({
@@ -24,13 +25,14 @@ export default defineConfig({
     { name: "webkit", testMatch: ELSEWHERE, use: { browserName: "webkit" } },
   ],
   // The empty game on the base URL, the board of looks, the texts, a game in an element of its page,
-  // then a game on a development server.
+  // a game on a development server, then the maps of tiles.
   webServer: [
     { fixture: "app-empty", port: 4190 },
     { fixture: "app-board", port: 4191 },
     { fixture: "app-hud", port: 4195 },
     { fixture: "app-embedded", port: 4196 },
     { fixture: "app-linked", port: "4194 dev" },
+    { fixture: "app-backdrop", port: 4198 },
   ].map(({ fixture, port }) => ({
     command: `node scripts/e2e-game.mjs ${fixture} ${port}`,
     cwd: root,
