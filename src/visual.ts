@@ -8,6 +8,7 @@ import { onCleanup, useEngine, type GwenEngine } from "#gwen/core";
 import { useService } from "#gwen/system";
 import {
   checkHexColor,
+  getPictureName,
   pictureOf,
   RendererErrorCodes,
   useOwnerVisibility,
@@ -35,7 +36,7 @@ interface Kind<L extends VisualStyle> {
   /** Makes ready what `paint` draws. `false`: there is nothing to draw. `again` runs it once more. */
   prepare?(now: L, engine: GwenEngine, looks: Looks, again: () => void): boolean;
   /** The file of the look, for the message of a refusal. */
-  file?(now: L): string;
+  file?(now: L): ImageLook["image"];
   free?(): void;
   paint(context: CanvasRenderingContext2D, now: L): void;
 }
@@ -70,12 +71,14 @@ function useLook<L extends VisualStyle>(
     paint: (context) => paint(context, now),
     fail(cause) {
       drawing.shown = false;
-      const what = file ? `"${file(now)}"` : "a look";
-      const refusal = `${what} ${cause}`;
+      const image = file?.(now);
+      // The whole url: two files can have the same short name.
+      const refusal = `${image?.url} ${cause}`;
       told ??= new Set();
       if (told.has(refusal)) return;
       told.add(refusal);
       const code = RendererCanvasErrorCodes.LOOK_NOT_DRAWN;
+      const what = image ? `"${getPictureName(image)}"` : "a look";
       const message = `The browser refuses to draw ${what}.`;
       const error = new GwenRendererCanvasError(code, message, name, cause);
       // Later: a handler can end this actor, and take its look out of the list being drawn.
@@ -174,16 +177,17 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   let [left, top, width, height] = [0, 0, 0, 0];
   const set = useLook<Image>("useImage", look, {
     copy: copyOfImage,
-    file: (now) => now.image.url,
+    file: (now) => now.image,
     prepare(now, engine, looks, again) {
-      if (now.image.url !== url) {
-        const asked = pictureOf(engine, now.image);
-        const message = `The picture "${now.image.url}" is not drawn.`;
-        [url, picture] = [now.image.url, asked];
+      const { image } = now;
+      if (image.url !== url) {
+        const asked = pictureOf(engine, image);
+        [url, picture] = [image.url, asked];
         // `again` prepares the picture of now, which may be another one since.
         asked.ready.then(asked.source ? undefined : again, (error: unknown) => {
           if (!live || told.has(asked)) return;
           told.add(asked);
+          const message = `The picture "${getPictureName(image)}" is not drawn.`;
           report(engine, RendererErrorCodes.IMAGE_LOAD_FAILED, message, error);
         });
       }
