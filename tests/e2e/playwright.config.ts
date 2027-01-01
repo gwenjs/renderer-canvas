@@ -2,7 +2,7 @@ import path from "node:path";
 import { defineConfig } from "@playwright/test";
 
 /** The suites of Firefox and WebKit too. */
-const ELSEWHERE = ["**/svg-size.pw.ts", "**/repeat.pw.ts", "**/backdrop.pw.ts"];
+const ELSEWHERE = ["**/svg-size.pw.ts", "**/repeat.pw.ts", "**/backdrop*.pw.ts"];
 
 const root = path.resolve(import.meta.dirname, "../..");
 
