@@ -70,6 +70,8 @@ describe("repository shape", () => {
       ["WebKit", "webkit", "macos-latest"],
     ]);
     expect(jobs.map(([, , browser]) => browser)).toEqual(e2e.projects?.map(({ name }) => name));
+    for (const suite of ["e2e", "drawing", "backdrop"])
+      expect(ci).toContain(`pnpm run test:${suite} --project=\${{ matrix.browser }}`);
     // Two jobs cannot send their results under one name.
     expect(ci).toContain("name: e2e-results-${{ matrix.browser }}\n");
   });

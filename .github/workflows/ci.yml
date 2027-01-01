@@ -75,11 +75,13 @@ jobs:
           # For WebKit, the errors also have the start and the end of each browser, with its exit code.
           DEBUG: ${{ matrix.browser == 'webkit' && 'pw:browser' || '' }}
         run: |
-          # The drawing, HUD and clock suites need the CLI, and the last one a sprite. They are not in package.json: each
-          # repository that installs this one from the throw-away registry would have to publish them first.
-          # The drawing suite runs in each browser. The others and the bench run in Chromium.
+          # The backdrop, drawing, HUD and clock suites need the CLI, and the last one a sprite. They are not in
+          # package.json: each repository that installs this one from the throw-away registry would have to publish them
+          # first.
+          # The backdrop and drawing suites run in each browser. The others and the bench run in Chromium.
           suites=(--publish https://github.com/gwenjs/cli)
           suites+=(--cmd "pnpm add -D @gwenjs/cli" --cmd "pnpm run test:drawing --project=${{ matrix.browser }}")
+          suites+=(--cmd "pnpm run test:backdrop --project=${{ matrix.browser }}")
           if [ "${{ matrix.browser }}" = chromium ]; then
             suites+=(--publish https://github.com/gwenjs/sprite --publish https://github.com/gwenjs/renderer-html)
             suites+=(--cmd "pnpm add -D @gwenjs/sprite" --cmd "pnpm test:hud" --cmd "pnpm test:clock")
