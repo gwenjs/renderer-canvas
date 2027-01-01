@@ -183,7 +183,8 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   let cuts: Cuts | undefined;
   let stretch: Stretch | undefined;
   let stretched = "";
-  // An SVG that repeats, or that `cut` would hold in the pixels of the file: its canvases, and the part they are for.
+  // An SVG that repeats, a part of it, or one that `cut` would hold in the pixels of the file: its canvases, and the
+  // part they are for.
   let vector: boolean | undefined;
   let sharp: Tiles | undefined;
   let sharpened = "";
@@ -243,7 +244,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
         // Not in Safari with `repeat` and `pixelated`, whose copies are on one canvas, nor for a part above 16 MB.
         const sharpens =
           copies === undefined &&
-          (inPixels ? fits(frame[2], frame[3], 1) : repeat !== undefined) &&
+          (inPixels ? fits(frame[2], frame[3], 1) : (repeat ?? now.frame) !== undefined) &&
           (vector ??= isVector(source));
         const same = sharpens ? `${frame.join()} ${tint}` : "";
         if (same !== sharpened) {
@@ -275,6 +276,8 @@ export const useImage: VisualEntry["useImage"] = (look) => {
       if (from === undefined) return;
       const sharpest = now.repeat === undefined ? sharp?.canvasFor(context) : undefined;
       if (sharpest) {
+        // Hard or not: the file itself has no pixels, and its canvas is a little larger than what the screen shows.
+        context.imageSmoothingEnabled = true;
         context.drawImage(sharpest, left, top, width, height);
         return;
       }
