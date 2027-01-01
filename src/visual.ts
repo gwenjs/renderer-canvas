@@ -21,7 +21,7 @@ import { GwenRendererCanvasError, RendererCanvasErrorCodes, twoCopies } from "./
 import { looksOf } from "./looks.js";
 import type { Drawing, Looks } from "./looks.js";
 import type {} from "./types.js";
-import { createStretch, createTiles, isVector, keepsRatio, tryRatio } from "./vectors.js";
+import { createStretch, createTiles, fits, isVector, keepsRatio, tryRatio } from "./vectors.js";
 import type { Stretch, Tiles } from "./vectors.js";
 
 export type { AssetRef, ImageLook } from "@gwenjs/schema";
@@ -183,7 +183,8 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   let cuts: Cuts | undefined;
   let stretch: Stretch | undefined;
   let stretched = "";
-  // An SVG that repeats: its copies, and the part they are for.
+  // An SVG that repeats, or that `cut` would hold in the pixels of the file: its canvases, and the part they are for.
+  let vector: boolean | undefined;
   let sharp: Tiles | undefined;
   let sharpened = "";
   let [sx, sy, sw, sh] = [0, 0, 0, 0];
@@ -196,7 +197,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
       if (image.url !== url) {
         tryRatio(image.url);
         const asked = pictureOf(engine, image);
-        [url, picture, copied, stretched, sharpened] = [image.url, asked, "", "", ""];
+        [url, picture, copied, stretched, vector] = [image.url, asked, "", "", undefined];
         stretch?.free();
         sharp?.free();
         stretch = sharp = undefined;
@@ -219,7 +220,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
         const copy = repeat ?? [width, height];
         if (!(Math.min(frame[2], frame[3], width, height, ...copy) > 0)) {
           sharp?.free();
-          [sharp, sharpened] = [undefined, ""];
+          sharp = undefined;
           return false;
         }
         left = -(now.anchor?.[0] ?? 0.5) * width;
@@ -238,22 +239,28 @@ export const useImage: VisualEntry["useImage"] = (look) => {
           copied = same;
         }
         const several = copies !== undefined && Math.max(...copies) > 1;
-        if (part || several || tint !== undefined) cut = looks.cuts(source, frame, tint, copies);
+        const inPixels = part || several || tint !== undefined;
+        // Not in Safari with `repeat` and `pixelated`, whose copies are on one canvas, nor for a part above 16 MB.
+        const sharpens =
+          copies === undefined &&
+          (inPixels ? fits(frame[2], frame[3], 1) : repeat !== undefined) &&
+          (vector ??= isVector(source));
+        const same = sharpens ? `${frame.join()} ${tint}` : "";
+        if (same !== sharpened) {
+          sharp?.free();
+          sharp = undefined;
+        }
+        if (sharpens) sharp ??= createTiles(looks.cuts, source, frame, tint);
+        sharpened = same;
+        sharp?.place(copy[0], copy[1], left, top);
+        if (inPixels && !sharp) cut = looks.cuts(source, frame, tint, copies);
         from = cut?.canvas ?? source;
         // A `set` of something else keeps the canvas.
-        if (cut || repeat || frame.join() !== stretched) {
+        if (inPixels || repeat || frame.join() !== stretched) {
           stretch?.free();
           stretch = undefined;
         }
         [cuts, stretched] = [looks.cuts, frame.join()];
-        // Not in Safari with `pixelated`: the copies are on one canvas.
-        const repeats = repeat && copies === undefined && tint === undefined;
-        if (!repeats || stretched !== sharpened) {
-          sharp?.free();
-          sharp = repeats && isVector(source) ? createTiles(cuts, source, frame) : undefined;
-          sharpened = repeats ? stretched : "";
-        }
-        sharp?.place(copy[0], copy[1], left, top);
         [sx, sy, sw, sh] = cut ? [0, 0, Math.ceil(frame[2]), Math.ceil(frame[3])] : frame;
         if (copies && repeat) [sw, sh] = [(sw * width) / repeat[0], (sh * height) / repeat[1]];
         return true;
@@ -266,6 +273,11 @@ export const useImage: VisualEntry["useImage"] = (look) => {
       context.imageSmoothingEnabled = smooth;
       context.scale(now.flipX === true ? -1 : 1, now.flipY === true ? -1 : 1);
       if (from === undefined) return;
+      const sharpest = now.repeat === undefined ? sharp?.canvasFor(context) : undefined;
+      if (sharpest) {
+        context.drawImage(sharpest, left, top, width, height);
+        return;
+      }
       const source = picture?.source;
       if (keepsRatio && cuts && source && from === source && now.repeat === undefined) {
         stretch ??= createStretch(cuts, source, [sx, sy, sw, sh]);
