@@ -13,9 +13,17 @@ export default defineConfig({
   use: { baseURL: "http://127.0.0.1:4190", browserName: "chromium", trace: "retain-on-failure" },
   projects: [
     { name: "chromium" },
-    // What each browser does its own way: the size of an SVG that says none.
-    { name: "firefox", testMatch: "**/svg-size.pw.ts", use: { browserName: "firefox" } },
-    { name: "webkit", testMatch: "**/svg-size.pw.ts", use: { browserName: "webkit" } },
+    // What each browser does its own way: the size of an SVG that says none, and a pattern that is enlarged.
+    {
+      name: "firefox",
+      testMatch: ["**/svg-size.pw.ts", "**/repeat.pw.ts"],
+      use: { browserName: "firefox" },
+    },
+    {
+      name: "webkit",
+      testMatch: ["**/svg-size.pw.ts", "**/repeat.pw.ts"],
+      use: { browserName: "webkit" },
+    },
   ],
   // The empty game on the base URL, the board of looks, the texts, a game in an element of its page,
   // then a game on a development server.
