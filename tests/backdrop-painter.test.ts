@@ -344,35 +344,35 @@ function pictureOf(width: number, height: number): HTMLImageElement {
 }
 
 it.each([
-  [undefined, [[200, 150, 300, 400]]],
+  [undefined, [[200, 150, 1100, 1200]]],
   [
     "x",
     [
-      [-100, 150, 300, 400],
-      [200, 150, 300, 400],
+      [-900, 150, 1100, 1200],
+      [200, 150, 1100, 1200],
     ],
   ],
   [
     "y",
     [
-      [200, -250, 300, 400],
-      [200, 150, 300, 400],
+      [200, -1050, 1100, 1200],
+      [200, 150, 1100, 1200],
     ],
   ],
   [
     "both",
     [
-      [-100, -250, 300, 400],
-      [200, -250, 300, 400],
-      [-100, 150, 300, 400],
-      [200, 150, 300, 400],
+      [-900, -1050, 1100, 1200],
+      [200, -1050, 1100, 1200],
+      [-900, 150, 1100, 1200],
+      [200, 150, 1100, 1200],
     ],
   ],
 ] as const)(
   "a picture that repeats on %s fills the view on this axis, on both sides",
   (repeat, places) => {
     const { painter, paint } = open();
-    const image = pictureOf(300, 400);
+    const image = pictureOf(1100, 1200);
     const sky = paint({}, backdrop(painter.copiesOf(image, repeat)));
     expect(sky.map(({ at }) => at)).toEqual(places);
     expect(sky.every(({ source }) => source === image)).toBe(true);
@@ -398,6 +398,34 @@ it("a small picture that repeats is held several times on one canvas, and given 
   ]);
   cells.free();
   expect(copies.width).toBe(0);
+});
+
+it("a picture that repeats on both axes is held on 1024 pixels, so a far camera draws few of them", () => {
+  const { painter, paint } = open();
+  const far = { width: 1920, height: 1080, zoom: 0.1 };
+  const cells = painter.copiesOf(pictureOf(256, 256), "both");
+  const sky = paint(far, backdrop(cells));
+  // 19,200 by 10,800 units are seen, on both sides of 0: 20 by 12 of them.
+  expect(sky.length).toBe(240);
+  const copies = canvasOf(sky[0]);
+  expect([cells.width, cells.height, copies.width, copies.height]).toEqual([
+    1024, 1024, 1024, 1024,
+  ]);
+  cells.free();
+  expect(copies.width).toBe(0);
+});
+
+it.each([
+  ["x", 100, [300, 100]],
+  ["y", 100, [100, 300]],
+  ["both", 100, [1000, 1000]],
+  ["both", 512, [1024, 1024]],
+  ["both", 513, [513, 513]],
+  ["both", 1024, [1024, 1024]],
+  ["both", 1025, [1025, 1025]],
+] as const)("repeated on %s, a picture of %i pixels is held on %j", (repeat, side, held) => {
+  const { width, height } = open().painter.copiesOf(pictureOf(side, side), repeat);
+  expect([width, height]).toEqual(held);
 });
 
 it("`end` gives back the chunks of every map and the canvas of a camera that turns", () => {
