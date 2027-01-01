@@ -15,8 +15,10 @@ import {
   start,
   sweep,
 } from "./backdrop-game.js";
+import { tellState } from "./backdrop-state.js";
 
 test.use({ baseURL: "http://127.0.0.1:4198", viewport: { width: 400, height: 300 } });
+test.afterEach(tellState);
 
 for (const [name, angle, density] of [
   ["hard", 0.02, 1],

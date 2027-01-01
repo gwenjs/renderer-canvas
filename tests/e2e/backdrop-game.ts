@@ -4,6 +4,7 @@ import type { TileGrid, TilesLook } from "@gwenjs/schema";
 import type { BackdropLab, Drawn } from "../../fixtures/app-backdrop/src/plugins/lab.js";
 import { png } from "../support/png.js";
 import type { Pixel } from "../support/png.js";
+import { watch } from "./backdrop-state.js";
 
 export const SIDE = 16;
 /** The tiles 1 to 8 of `plain.png`, 4 on a row: each has one colour. */
@@ -56,6 +57,7 @@ export const call = <K extends keyof BackdropLab>(
 
 /** Opens the game. `held`: the pictures come when the test calls what this returns. */
 export async function start(page: Page, held = false): Promise<() => void> {
+  await watch(page);
   let release = (): void => {};
   const free = held ? new Promise<void>((done) => (release = done)) : undefined;
   await page.route("**/art/*", async (route) => {

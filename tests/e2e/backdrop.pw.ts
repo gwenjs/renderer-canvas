@@ -20,8 +20,10 @@ import {
   start,
   sweep,
 } from "./backdrop-game.js";
+import { tellState } from "./backdrop-state.js";
 
 test.use({ baseURL: "http://127.0.0.1:4198", viewport: { width: 400, height: 300 } });
+test.afterEach(tellState);
 
 for (const density of [1, 1.5, 2]) {
   test.describe(`at density ${density}`, () => {
