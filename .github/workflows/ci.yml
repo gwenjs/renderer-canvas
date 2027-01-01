@@ -24,7 +24,7 @@ jobs:
     name: conformance
     uses: gwenjs/gwen/.github/workflows/plugin-conformance.yml@v1-alpha
 
-  # The pixels of a built game.
+  # The pixels of a built game. One job for each browser: the longest one has its 15 minutes for itself.
   # WebKit on macOS: it draws with the library of Safari there, and with another one on Linux.
   e2e:
     name: ${{ matrix.name }} (Playwright)
@@ -32,8 +32,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Chromium and Firefox, browsers: chromium firefox, os: ubuntu-latest }
-          - { name: WebKit, browsers: webkit, os: macos-latest }
+          - { name: Chromium, browser: chromium, os: ubuntu-latest }
+          - { name: Firefox, browser: firefox, os: ubuntu-latest }
+          - { name: WebKit, browser: webkit, os: macos-latest }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
@@ -72,16 +73,14 @@ jobs:
       - name: Install the stack, build, run the browser specs
         env:
           # For WebKit, the errors also have the start and the end of each browser, with its exit code.
-          DEBUG: ${{ matrix.browsers == 'webkit' && 'pw:browser' || '' }}
+          DEBUG: ${{ matrix.browser == 'webkit' && 'pw:browser' || '' }}
         run: |
           # The drawing, HUD and clock suites need the CLI, and the last one a sprite. They are not in package.json: each
           # repository that installs this one from the throw-away registry would have to publish them first.
           # The drawing suite runs in each browser. The others and the bench run in Chromium.
-          projects=""
-          for browser in ${{ matrix.browsers }}; do projects+=" --project=$browser"; done
           suites=(--publish https://github.com/gwenjs/cli)
-          suites+=(--cmd "pnpm add -D @gwenjs/cli" --cmd "pnpm run test:drawing$projects")
-          if [ "${{ matrix.browsers }}" != webkit ]; then
+          suites+=(--cmd "pnpm add -D @gwenjs/cli" --cmd "pnpm run test:drawing --project=${{ matrix.browser }}")
+          if [ "${{ matrix.browser }}" = chromium ]; then
             suites+=(--publish https://github.com/gwenjs/sprite --publish https://github.com/gwenjs/renderer-html)
             suites+=(--cmd "pnpm add -D @gwenjs/sprite" --cmd "pnpm test:hud" --cmd "pnpm test:clock")
             suites+=(--cmd "pnpm add -D @gwenjs/renderer-html@*" --cmd "pnpm test:family" --cmd "pnpm bench")
@@ -92,12 +91,12 @@ jobs:
           node "$GITHUB_WORKSPACE/.gwen-stack/scripts/stack/registry.mjs" run \
             --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE" \
             --cmd "pnpm build" \
-            --cmd "pnpm exec playwright install --with-deps ${{ matrix.browsers }}" \
-            --cmd "pnpm run test:e2e$projects" \
+            --cmd "pnpm exec playwright install --with-deps ${{ matrix.browser }}" \
+            --cmd "pnpm run test:e2e --project=${{ matrix.browser }}" \
             "${suites[@]}" 2> >(tee errors.log >&2)
       # When a page stops by itself, its browser still ends with the exit code 0: only the report of macOS says why.
       - name: Keep the crash reports of macOS
-        if: failure() && matrix.browsers == 'webkit'
+        if: failure() && matrix.browser == 'webkit'
         run: |
           # macOS writes the report of a crash 20 to 30 seconds later.
           sleep 60
@@ -109,7 +108,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: e2e-results-${{ matrix.browsers == 'webkit' && 'webkit' || 'linux' }}
+          name: e2e-results-${{ matrix.browser }}
           path: |
             test-results
             crash
