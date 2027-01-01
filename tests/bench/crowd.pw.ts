@@ -152,8 +152,25 @@ test("a frame of 1,000 moving pictures takes less time than on renderer-html", a
   expect(ratio.work, "the work of a frame, of the one on renderer-html").toBeLessThan(LIMIT);
 });
 
-/** What the page allocates in a frame, in bytes. It counts what is freed at once too. */
-async function frameBytes(page: Page, count: number, views = 1): Promise<number> {
+type Profile = Awaited<ReturnType<typeof sample>>;
+
+/** What the page allocates in `FRAMES` frames. It counts what is freed at once too. */
+async function sample(page: Page) {
+  const session = await page.context().newCDPSession(page);
+  await session.send("HeapProfiler.startSampling", {
+    samplingInterval: 512,
+    includeObjectsCollectedByMajorGC: true,
+    includeObjectsCollectedByMinorGC: true,
+  });
+  await frames(page, FRAMES);
+  return (await session.send("HeapProfiler.stopSampling")).profile.head;
+}
+
+const sum = ({ selfSize, children }: Profile): number =>
+  children.reduce((total, child) => total + sum(child), selfSize);
+
+/** The same, in a new page with `count` pictures. */
+async function allocated(page: Page, count: number, views = 1): Promise<Profile> {
   await page.goto(`http://127.0.0.1:${WAYS.canvas}/?count=${count}&still&views=${views}`);
   // The browser compiles the loop once it is warm: a loop that is not compiled allocates.
   await frames(page, 1200);
@@ -163,24 +180,48 @@ async function frameBytes(page: Page, count: number, views = 1): Promise<number>
   if (count === 0) expect(part).toBe(0);
   else expect(part).toBeGreaterThan(0.5);
   expect(await page.locator("body").getAttribute("data-views")).toBe(`${views}`);
-  const session = await page.context().newCDPSession(page);
-  await session.send("HeapProfiler.startSampling", {
-    samplingInterval: 512,
-    includeObjectsCollectedByMajorGC: true,
-    includeObjectsCollectedByMinorGC: true,
-  });
-  await frames(page, FRAMES);
-  const { profile } = await session.send("HeapProfiler.stopSampling");
-  const sum = ({ selfSize, children }: typeof profile.head): number =>
-    children.reduce((total, child) => total + sum(child), selfSize);
-  return sum(profile.head) / FRAMES;
+  return sample(page);
 }
 
+/** The bytes of one frame. */
+const frameBytes = async (page: Page, count: number, views = 1): Promise<number> =>
+  sum(await allocated(page, count, views)) / FRAMES;
+
+/** The functions that allocate the most, with the start of their code: the build shortens their names. */
+async function allocators(page: Page, profile: Profile): Promise<string> {
+  const nodes = (node: Profile): Profile[] => [node, ...node.children.flatMap(nodes)];
+  const found = new Map<string, { at: Profile["callFrame"]; size: number }>();
+  for (const { callFrame: at, selfSize } of nodes(profile)) {
+    const key = `${at.functionName} ${at.url}:${at.lineNumber}:${at.columnNumber}`;
+    found.set(key, { at, size: (found.get(key)?.size ?? 0) + selfSize });
+  }
+  const most = [...found.values()].sort((a, b) => b.size - a.size).slice(0, 5);
+  const lines = most.map(async ({ at, size }) => {
+    const code = at.url.startsWith("http")
+      ? (await (await page.request.get(at.url)).text()).split("\n")[at.lineNumber]
+      : undefined;
+    const start = code?.slice(at.columnNumber, at.columnNumber + 160) ?? "no code";
+    return `${(size / FRAMES / COUNT).toFixed(2)} ${at.functionName || "(no name)"} | ${start}`;
+  });
+  return (await Promise.all(lines)).join("\n");
+}
+
+/**
+ * What a red test tells, in bytes for each picture and each frame: the functions that allocate, then the same page
+ * measured once more. Less the second time: the browser was still compiling the loop. As much: the loop allocates, or
+ * the browser compiled it in a way that does.
+ */
+const tell = async (page: Page, profile: Profile): Promise<string> =>
+  `What allocates:\n${await allocators(page, profile)}\nThe same page, once more:\n${await allocators(page, await sample(page))}\n`;
+
 test("the draw loop allocates nothing for a picture", async ({ page }) => {
-  const [none, all] = [await frameBytes(page, 0), await frameBytes(page, COUNT)];
+  const none = await frameBytes(page, 0);
+  const profile = await allocated(page, COUNT);
+  const all = sum(profile) / FRAMES;
   process.stdout.write(`FRAME_BYTES ${JSON.stringify({ none, all })}\n`);
+  const bytes = (all - none) / COUNT;
   // One number in the heap is 12 bytes or more, for each picture and each frame.
-  expect((all - none) / COUNT).toBeLessThan(1);
+  expect(bytes, bytes < 1 ? undefined : await tell(page, profile)).toBeLessThan(1);
 });
 
 test("the draw loop makes no rectangle for a viewport with no camera", async ({ page }) => {
