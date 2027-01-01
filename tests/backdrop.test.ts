@@ -121,6 +121,15 @@ it("two engines draw each their map, and the end of one frees its chunks alone",
   expect(await two.drawn()).toEqual([theirs]);
 });
 
+it("a map whose factory fails takes no other map off the screen", async () => {
+  const { spawn, drawn } = await openGame();
+  spawn();
+  await vi.waitFor(async () => expect(await drawn()).toHaveLength(1));
+  // @ts-expect-error -- a game in JavaScript can forget the picture
+  expect(() => spawn({ image: undefined })).toThrow();
+  expect(await drawn()).toHaveLength(1);
+});
+
 it("after an `unuse` of the plugin, the map of an actor that lives on holds no chunk", async () => {
   const { engine, spawn, maps, drawn } = await openGame();
   spawn();
