@@ -76,7 +76,10 @@ async function start(page: Page): Promise<void> {
 /** How many canvases were made, and the size of each one that still has memory. */
 const canvases = (page: Page): Promise<{ made: number; held: string[] }> =>
   page.evaluate(() => {
-    const made = window.repeatCanvases ?? [];
+    // The one of 1 pixel listens to the browser, and keeps nothing.
+    const made = (window.repeatCanvases ?? []).filter(
+      ({ width, height }) => width !== 1 || height !== 1,
+    );
     const held = made.filter(({ width }) => width > 0);
     return { made: made.length, held: held.map(({ width, height }) => `${width}x${height}`) };
   });
