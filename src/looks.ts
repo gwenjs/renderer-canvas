@@ -8,7 +8,7 @@ import type {
   TransformSample2D,
 } from "@gwenjs/schema";
 import type { Backdrops } from "./backdrops.js";
-import { createCuts, type Cuts } from "./cuts.js";
+import type { Cuts } from "./cuts.js";
 
 export type LookSource = Pick<GwenEngineBase, "inject" | "tryInject">;
 
@@ -31,7 +31,8 @@ export interface Drawing {
 
 export interface Looks {
   readonly poses: TransformReader2D;
-  readonly cuts: Cuts;
+  /** The canvases that the looks keep, once the game has a picture. */
+  cuts?: Cuts;
   /** The backdrops, once the game has one. */
   backdrops?: Backdrops;
   nextRank(): number;
@@ -128,7 +129,6 @@ export function createLooks(service: object, engine: LookSource): Looks {
 
   const looks: Looks = {
     poses,
-    cuts: createCuts(),
     nextRank: () => ranks++,
     add(drawing) {
       drawings.push(drawing);
@@ -141,6 +141,7 @@ export function createLooks(service: object, engine: LookSource): Looks {
     end() {
       [...drawings].forEach((drawing) => drawing.end());
       looks.backdrops?.end();
+      looks.cuts?.end();
     },
     draw(context, views, box) {
       looks.backdrops?.beginPicture();

@@ -1,3 +1,4 @@
+import { createCanvasWatch, type CanvasWatch } from "@gwenjs/renderer-core";
 import type { HexColor } from "@gwenjs/schema";
 import type { Copies } from "./copies.js";
 
@@ -6,16 +7,17 @@ import type { Copies } from "./copies.js";
  * `times` larger.
  */
 export interface Cut {
+  /** Read it at each drawing: it is another one after the browser lost what its canvases held. */
   readonly canvas: HTMLCanvasElement;
   /** One look less uses it. The last one gives the memory back. */
   free(): void;
 }
 
-type Shared = { readonly canvas: HTMLCanvasElement; users: number };
+/** No canvas: it was lost, and nobody drew it since. */
+type Shared = { canvas: HTMLCanvasElement | undefined; users: number };
 export type Frame = readonly [x: number, y: number, w: number, h: number];
 
-/** The cuts of one renderer: the looks that ask for the same one share it. */
-export type Cuts = (
+type CutOf = (
   source: HTMLImageElement,
   frame: Frame,
   tint: HexColor | undefined,
@@ -23,33 +25,64 @@ export type Cuts = (
   times?: number,
 ) => Cut;
 
+/** The cuts of one renderer: the looks that ask for the same one share it. */
+export interface Cuts extends CutOf {
+  /** The renderer ends: nothing listens to the browser any more. */
+  end(): void;
+}
+
 export function createCuts(): Cuts {
   const held = new WeakMap<HTMLImageElement, Map<string, Shared>>();
-  return (source, frame, tint, copies = [1, 1], times = 1) => {
+  const all = new Set<Shared>();
+  let watch: CanvasWatch | undefined;
+  /** At once: the browser can keep a canvas that nobody holds for a long time. */
+  const empty = (cut: Shared): void => {
+    if (cut.canvas) cut.canvas.width = cut.canvas.height = 0;
+    cut.canvas = undefined;
+  };
+  const cutOf: CutOf = (source, frame, tint, copies = [1, 1], times = 1) => {
+    // Kept until the end: to listen again for each frame of an animation is slow in Safari.
+    watch ??= createCanvasWatch(() => all.forEach(empty));
     const parts = held.get(source) ?? new Map<string, Shared>();
     held.set(source, parts);
     const key = `${frame.join()} ${tint} ${copies.join()} ${times}`;
-    const cut = parts.get(key) ?? {
-      canvas: source.ownerDocument.createElement("canvas"),
-      users: 0,
-    };
+    const cut = parts.get(key) ?? { canvas: undefined, users: 0 };
     cut.users += 1;
+    parts.set(key, cut);
+    all.add(cut);
+    const canvasOf = (): HTMLCanvasElement => {
+      if (cut.canvas) return cut.canvas;
+      // A new one after a loss: in Safari, a lost one that is drawn on again shows wrong colours.
+      const canvas = (cut.canvas = source.ownerDocument.createElement("canvas"));
+      try {
+        draw(canvas, source, frame, tint, copies, times);
+      } catch (cause) {
+        empty(cut);
+        throw cause;
+      }
+      return canvas;
+    };
     const free = (): void => {
       cut.users -= 1;
       if (cut.users > 0) return;
       parts.delete(key);
-      // At once: the browser can keep a canvas that nobody holds for a long time.
-      cut.canvas.width = cut.canvas.height = 0;
+      all.delete(cut);
+      empty(cut);
     };
     try {
-      if (!parts.has(key)) draw(cut.canvas, source, frame, tint, copies, times);
+      canvasOf();
     } catch (cause) {
       free();
       throw cause;
     }
-    parts.set(key, cut);
-    return { canvas: cut.canvas, free };
+    return {
+      get canvas() {
+        return canvasOf();
+      },
+      free,
+    };
   };
+  return Object.assign(cutOf, { end: () => watch?.stop() });
 }
 
 function draw(

@@ -79,6 +79,8 @@ export interface Tiles {
 interface Tile {
   readonly cut: Cut;
   pattern?: CanvasPattern | undefined;
+  /** What the pattern is made from. */
+  from?: HTMLCanvasElement;
 }
 
 export function createTiles(
@@ -120,8 +122,9 @@ export function createTiles(
     canvasFor: (context) => tileFor(context)?.cut.canvas,
     patternFor(context) {
       const one = tileFor(context);
-      if (one && one.pattern === undefined) {
-        const { canvas } = one.cut;
+      const canvas = one?.cut.canvas;
+      if (one && canvas && (one.pattern === undefined || one.from !== canvas)) {
+        one.from = canvas;
         one.pattern = context.createPattern(canvas, "repeat") ?? undefined;
         const [a, d] = [width / canvas.width, height / canvas.height];
         one.pattern?.setTransform({ a, d, e: left, f: top });
