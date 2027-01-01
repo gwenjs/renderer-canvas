@@ -11,6 +11,8 @@ export default defineConfig({
   ...e2e,
   testDir: ".",
   timeout: 300_000,
+  // Only Chromium tells the work of its processes.
+  projects: [{ name: "chromium" }],
   use: {
     ...e2e.use,
     // It takes pictures of the page while the clock runs.
@@ -20,10 +22,11 @@ export default defineConfig({
     launchOptions: { args: ["--disable-gpu-vsync", "--disable-frame-rate-limit"] },
   },
   webServer: [
-    { VISUAL: "@gwenjs/renderer-canvas", port: 4192 },
-    { VISUAL: "@gwenjs/renderer-html", port: 4193 },
-  ].map(({ VISUAL, port }) => ({
-    command: `node scripts/e2e-game.mjs app-crowd ${port}`,
+    { game: "app-crowd", VISUAL: "@gwenjs/renderer-canvas", port: 4192 },
+    { game: "app-crowd", VISUAL: "@gwenjs/renderer-html", port: 4193 },
+    { game: "app-backdrop", VISUAL: "@gwenjs/renderer-canvas", port: 4198 },
+  ].map(({ game, VISUAL, port }) => ({
+    command: `node scripts/e2e-game.mjs ${game} ${port}`,
     cwd: path.resolve(import.meta.dirname, "../.."),
     env: { VISUAL },
     wait: { stdout: /The game is ready/ },

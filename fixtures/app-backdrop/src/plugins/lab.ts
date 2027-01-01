@@ -1,12 +1,13 @@
 import { definePlugin } from "@gwenjs/kit/plugin";
-import type { BoxLook, TilesHandle, TilesLook } from "@gwenjs/schema";
+import type { BoxLook, SceneryLook, TilesHandle, TilesLook } from "@gwenjs/schema";
 
-export type Camera = readonly [x: number, y: number, zoom: number];
+export type Camera = readonly [x: number, y: number, zoom: number, turn?: number];
 type Area = readonly [x: number, y: number, width: number, height: number];
 
 /** What an actor at (30, 20) draws. */
 export interface Drawn {
   readonly maps?: readonly TilesLook[];
+  readonly scenery?: readonly SceneryLook[];
   readonly box?: BoxLook;
 }
 
@@ -38,9 +39,9 @@ export const lab: Partial<BackdropLab> = {};
 export default definePlugin(() => ({
   name: "backdrop:lab",
   setup(engine) {
-    lab.look = ([x, y, zoom], viewportId = "main") =>
+    lab.look = ([x, y, zoom, turn = 0], viewportId = "main") =>
       engine.inject("cameraManager").set(viewportId, {
-        worldTransform: { position: { x, y, z: 0 }, rotation: { x: 0, y: 0, z: 0 } },
+        worldTransform: { position: { x, y, z: 0 }, rotation: { x: 0, y: 0, z: turn } },
         projection: { type: "orthographic", zoom, near: -1000, far: 1000 },
         viewportId,
         active: true,

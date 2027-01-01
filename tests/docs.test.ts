@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import site from "../docs/.vitepress/config.js";
 import { readText } from "./support/repo.js";
 
-it.each(["index.md", "api/errors.md", "api/hud.md", "api/visual.md"])(
+it.each(["index.md", "api/backdrop.md", "api/errors.md", "api/hud.md", "api/visual.md"])(
   "%s shows the same code in the two languages",
   (page) => {
     const code = (file: string) => readText(file).match(/^```\w+\n.*?^```/gms) ?? [];
