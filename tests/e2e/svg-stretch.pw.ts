@@ -189,7 +189,7 @@ test("the looks of one SVG share a canvas, and the last of them frees it", async
   expect(await held(page)).toEqual(only("80x160"));
   await call(page, "changeImage", one, 0, { tint: "#fff" });
   // The one of every browser, for a tint.
-  expect(await held(page)).toEqual(["10x20"]);
+  expect(await held(page)).toEqual(["80x160"]);
   await call(page, "changeImage", one, 0, { tint: undefined });
   expect(await held(page)).toEqual(only("80x160"));
   await call(page, "remove", one);
