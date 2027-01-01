@@ -3,7 +3,7 @@
 import { defineActor, defineActorPool, useActor, useActorPool } from "#gwen/actor";
 import { defineScene, onEnter, useScenes } from "#gwen/scene";
 import { hotReplaceActor, startScenes } from "@gwenjs/core/testing";
-import { forgetPicture } from "@gwenjs/renderer-core";
+import { forgetPicture, getPictureName } from "@gwenjs/renderer-core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CanvasRendererPlugin } from "../src/plugin.js";
 import { useBox, useImage } from "../src/visual.js";
@@ -317,6 +317,69 @@ it("a refused picture tells each cause once, also with a `set` in each frame", a
     await frame();
   }
   expect(errors.map(({ code }) => code)).toEqual([REFUSED, REFUSED]);
+});
+
+/** A picture whose url holds its file, that ends with `last`. */
+const embedded = (last: string, length = 5000) =>
+  ({
+    kind: "image",
+    key: "data",
+    url: `data:image/png;base64,${"A".repeat(length)}${last}`,
+  }) as const;
+const SHORT = String.raw`"data:image/png \(\d+ characters, [\da-f]{6}\)"`;
+
+it("a picture that does not load is named short when its url holds the file, and by its url else", async () => {
+  const { engine, errors } = await openGame();
+  const Hero = defineActor("VisualBroken", (image: ImageLook["image"]) => {
+    useImage({ image });
+  });
+  await engine.use(Hero.plugin);
+  // happy-dom loads no file: the size of each picture is 0, and the loader refuses it.
+  for (const image of [embedded("1"), embedded("2"), HERO])
+    engine.run(() => useActor(Hero).spawn(image));
+  await vi.waitFor(() => expect(errors).toHaveLength(3));
+  const [one, two, plain] = errors.map(({ message }) => message);
+  expect(one).toMatch(new RegExp(`^The picture ${SHORT} is not drawn\\.$`));
+  expect(two).toMatch(new RegExp(`^The picture ${SHORT} is not drawn\\.$`));
+  expect(one).not.toBe(two);
+  expect(plain).toBe('The picture "/hero.png" is not drawn.');
+});
+
+it("a picture that the browser refuses is named short when its url holds the file", async () => {
+  const { heroes, frame, show, errors } = await openGallery();
+  await show({});
+  context.refuse = true;
+  for (const image of [embedded("1"), embedded("2")]) {
+    heroes[0]?.set({ image });
+    for (let n = 0; n < 3; n += 1) await frame();
+  }
+  const [one, two] = errors.map(({ message }) => message);
+  expect(errors).toHaveLength(2);
+  expect(one).toMatch(new RegExp(`^The browser refuses to draw ${SHORT}\\.$`));
+  expect(two).toMatch(new RegExp(`^The browser refuses to draw ${SHORT}\\.$`));
+  expect(one).not.toBe(two);
+  expect(errors.map(({ error }) => String(error)).join()).not.toContain("AAAA");
+});
+
+it("two refused files that have the same short name are two errors", async () => {
+  const seen = new Map<string, ImageLook["image"]>();
+  let pair: ImageLook["image"][] = [];
+  // Six digits: two of some thousands of files have the same ones.
+  for (let i = 100_000; pair.length === 0 && i < 200_000; i += 1) {
+    const image = embedded(`${i}`, 0);
+    const same = seen.get(getPictureName(image));
+    if (same) pair = [same, image];
+    seen.set(getPictureName(image), image);
+  }
+  const { heroes, frame, show, errors } = await openGallery();
+  await show({});
+  context.refuse = true;
+  for (const image of pair) {
+    heroes[0]?.set({ image });
+    for (let n = 0; n < 3; n += 1) await frame();
+  }
+  expect(errors).toHaveLength(2);
+  expect(errors[0]?.message).toBe(errors[1]?.message);
 });
 
 it("a picture that the browser cannot repeat tells it once, with what to do", async () => {
