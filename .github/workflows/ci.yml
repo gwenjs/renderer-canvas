@@ -76,17 +76,16 @@ jobs:
         run: |
           # The drawing, HUD and clock suites need the CLI, and the last one a sprite. They are not in package.json: each
           # repository that installs this one from the throw-away registry would have to publish them first.
-          # These suites and the bench run in Chromium.
-          suites=()
-          if [ "${{ matrix.browsers }}" != webkit ]; then
-            suites=(--publish https://github.com/gwenjs/cli --publish https://github.com/gwenjs/sprite)
-            suites+=(--publish https://github.com/gwenjs/renderer-html)
-            suites+=(--cmd "pnpm add -D @gwenjs/cli @gwenjs/sprite")
-            suites+=(--cmd "pnpm test:drawing" --cmd "pnpm test:hud" --cmd "pnpm test:clock")
-            suites+=(--cmd "pnpm add -D @gwenjs/renderer-html@*" --cmd "pnpm test:family" --cmd "pnpm bench")
-          fi
+          # The drawing suite runs in each browser. The others and the bench run in Chromium.
           projects=""
           for browser in ${{ matrix.browsers }}; do projects+=" --project=$browser"; done
+          suites=(--publish https://github.com/gwenjs/cli)
+          suites+=(--cmd "pnpm add -D @gwenjs/cli" --cmd "pnpm run test:drawing$projects")
+          if [ "${{ matrix.browsers }}" != webkit ]; then
+            suites+=(--publish https://github.com/gwenjs/sprite --publish https://github.com/gwenjs/renderer-html)
+            suites+=(--cmd "pnpm add -D @gwenjs/sprite" --cmd "pnpm test:hud" --cmd "pnpm test:clock")
+            suites+=(--cmd "pnpm add -D @gwenjs/renderer-html@*" --cmd "pnpm test:family" --cmd "pnpm bench")
+          fi
           # Not the checkout: a stale .npmrc in the working directory breaks npm publish.
           cd "$RUNNER_TEMP"
           touch before-specs
