@@ -40,9 +40,8 @@ export function createCuts(): Cuts {
     if (cut.canvas) cut.canvas.width = cut.canvas.height = 0;
     cut.canvas = undefined;
   };
+  const lost = (): void => all.forEach(empty);
   const cutOf: CutOf = (source, frame, tint, copies = [1, 1], times = 1) => {
-    // Kept until the end: to listen again for each frame of an animation is slow in Safari.
-    watch ??= createCanvasWatch(() => all.forEach(empty));
     const parts = held.get(source) ?? new Map<string, Shared>();
     held.set(source, parts);
     const key = `${frame.join()} ${tint} ${copies.join()} ${times}`;
@@ -52,6 +51,11 @@ export function createCuts(): Cuts {
     all.add(cut);
     const canvasOf = (): HTMLCanvasElement => {
       if (cut.canvas) return cut.canvas;
+      // Safari can drop what listens: a new watch asks for it again. The old one stops after, and only then: with no
+      // watch at all, each frame of an animation would make a WebGL context.
+      const before = watch;
+      watch = createCanvasWatch(lost);
+      before?.stop();
       // A new one after a loss: in Safari, a lost one that is drawn on again shows wrong colours.
       const canvas = (cut.canvas = source.ownerDocument.createElement("canvas"));
       try {
