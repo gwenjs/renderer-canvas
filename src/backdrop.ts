@@ -109,4 +109,5 @@ export const useTiles: BackdropEntry["useTiles"] = ({ grid: given, ...look }) =>
 };
 
 /** Draws a picture of the scenery. Call it in the factory of a scene, a system or an actor. */
-export const useScenery: BackdropEntry["useScenery"] = () => ({ set() {} });
+export const useScenery: BackdropEntry["useScenery"] = ({ repeat, ...look }) =>
+  useBackdrop("useScenery", look, (backdrops, source) => backdrops.copiesOf(source, repeat));

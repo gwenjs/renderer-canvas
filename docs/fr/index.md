@@ -51,6 +51,10 @@ export const Knight = defineActor("Knight", () => {
 
 Rien n'est dessiné avant que le fichier soit là : `preloadImage` dans `onPreload` l'attend. Les autres champs, et la mémoire que prend un `tint`, sont dans [useBox() et useImage()](./api/visual.md).
 
+## Dessiner un niveau
+
+`useTiles` et `useScenery` de `#gwen/backdrop` dessinent une carte de tuiles, et un décor qui bouge avec la caméra. Ce qu'ils gardent en mémoire est dans [useTiles() et useScenery()](./api/backdrop.md).
+
 ## Afficher un texte
 
 `useHudText` de `#gwen/hud` fixe un score ou un chronomètre dans un coin de l'écran. Ses règles sont dans [useHudText()](./api/hud.md).

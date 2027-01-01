@@ -8,6 +8,7 @@ Work in progress: nothing is published yet. The plan is in [gwenjs/gwen#2056](ht
 |---|---|
 | `@gwenjs/renderer-canvas` | `CanvasRendererPlugin`, `GwenRendererCanvasError`, `RendererCanvasErrorCodes`; types `CanvasRendererOptions`, `CanvasRendererService`, `RendererCanvasErrorCode` |
 | `@gwenjs/renderer-canvas/module` | `default`, the module to list in `gwen.config.ts`; type `CanvasRendererOptions` |
+| `@gwenjs/renderer-canvas/backdrop` | `useTiles`, `useScenery`; types `BackdropHandle`, `BackdropStyle`, `SceneryLook`, `TileGrid`, `TilesHandle`, `TilesLook` |
 | `@gwenjs/renderer-canvas/hud` | `useHudText`; type `HudEntry` |
 | `@gwenjs/renderer-canvas/visual` | `useBox`, `useImage`, `preloadImage`; types `AssetRef`, `BoxLook`, `HexColor`, `ImageLook`, `VisualHandle`, `VisualStyle` |
 

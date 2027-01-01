@@ -7,7 +7,11 @@ export type { CanvasRendererOptions } from "./types.js";
 /** The build side of the package: `modules: [rendererCanvas()]` in `gwen.config.ts`. */
 export default defineGwenModule<CanvasRendererOptions>({
   meta: { name: "@gwenjs/renderer-canvas", configKey: "rendererCanvas" },
-  implements: { hud: "@gwenjs/renderer-canvas/hud", visual: "@gwenjs/renderer-canvas/visual" },
+  implements: {
+    backdrop: "@gwenjs/renderer-canvas/backdrop",
+    hud: "@gwenjs/renderer-canvas/hud",
+    visual: "@gwenjs/renderer-canvas/visual",
+  },
   validate: validateOptions,
   setup(options, kit) {
     kit.addPlugin({

@@ -15,6 +15,7 @@ export default defineConfig({
             text: "API",
             items: [
               { text: "useBox() and useImage()", link: "/api/visual" },
+              { text: "useTiles() and useScenery()", link: "/api/backdrop" },
               { text: "useHudText()", link: "/api/hud" },
               { text: "Errors", link: "/api/errors" },
             ],
@@ -33,6 +34,7 @@ export default defineConfig({
             text: "API",
             items: [
               { text: "useBox() et useImage()", link: "/fr/api/visual" },
+              { text: "useTiles() et useScenery()", link: "/fr/api/backdrop" },
               { text: "useHudText()", link: "/fr/api/hud" },
               { text: "Erreurs", link: "/fr/api/errors" },
             ],
