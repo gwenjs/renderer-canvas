@@ -13,7 +13,7 @@ type Writable<T> = { -readonly [K in keyof T]: T[K] };
 export type Layer = Writable<Backdrop> & { readonly front: boolean; end(): void };
 
 /** The backdrops of one renderer. */
-export interface Backdrops extends Pick<BackdropPainter, "beginPicture" | "chunksOf"> {
+export interface Backdrops extends Pick<BackdropPainter, "beginPicture" | "chunksOf" | "copiesOf"> {
   add(layer: Layer): void;
   drop(layer: Layer): void;
   /** Its order changed. */
