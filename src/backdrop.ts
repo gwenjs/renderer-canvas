@@ -13,11 +13,10 @@ import {
 } from "@gwenjs/renderer-core";
 import type { BackdropEntry, RenderView, TilesLook } from "@gwenjs/schema";
 import {
-  byOrder,
   createBackdropPainter,
   type Backdrop,
   type BackdropPainter,
-  type Cells,
+  type BackdropGrid,
 } from "./backdrop-painter.js";
 import { GwenRendererCanvasError, RendererCanvasErrorCodes, twoCopies } from "./errors.js";
 import { looksOf } from "./looks.js";
@@ -50,7 +49,7 @@ export interface Backdrops extends Pick<BackdropPainter, "beginPicture" | "chunk
 function createBackdrops(engine: GwenEngine): Backdrops {
   const cameras = engine.inject("cameraManager");
   const screen = engine.inject("screenService");
-  const { beginPicture, chunksOf, draw } = createBackdropPainter();
+  const { beginPicture, chunksOf, draw, sort } = createBackdropPainter();
   /** From back to front. */
   const [behind, before]: [Layer[], Layer[]] = [[], []];
   const sideOf = ({ front }: { readonly front: boolean }) => (front ? before : behind);
@@ -60,7 +59,7 @@ function createBackdrops(engine: GwenEngine): Backdrops {
     chunksOf,
     add: (layer) => void sideOf(layer).push(layer),
     drop: (layer) => void sideOf(layer).splice(sideOf(layer).indexOf(layer), 1),
-    sort: (layer) => void sideOf(layer).sort(byOrder),
+    sort: (layer) => sort(sideOf(layer)),
     draw(context, { x, y, width, height }, from, front) {
       const side = sideOf({ front });
       if (side.length === 0) return;
@@ -94,7 +93,7 @@ const copyOf = ({ at, parallax, ...style }: Backdrop["style"]): Backdrop["style"
 function useBackdrop(
   name: string,
   { image, front = false, pixelated = false, ...look }: Omit<TilesLook, "grid">,
-  cellsOf: (backdrops: Backdrops, source: HTMLImageElement) => Cells,
+  cellsOf: (backdrops: Backdrops, source: HTMLImageElement) => BackdropGrid,
 ): { set(change: Backdrop["style"]): void } {
   const engine = useEngine(name);
   const looks = looksOf(useService("renderer:canvas"));

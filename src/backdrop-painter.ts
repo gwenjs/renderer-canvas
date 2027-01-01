@@ -13,20 +13,20 @@ import {
 import type { BackdropStyle, TileGrid } from "@gwenjs/schema";
 
 /** What a cell shows, from its top left corner. One pixel of it is one world unit. */
-export interface Cell {
+export interface BackdropCell {
   readonly source: CanvasImageSource;
   readonly width: number;
   readonly height: number;
 }
 
 /** A backdrop as a grid of cells of one size: the chunks of a map. */
-export interface Cells {
+export interface BackdropGrid {
   readonly width: number;
   readonly height: number;
   readonly columns: number;
   readonly rows: number;
   /** Nothing to draw there: `undefined`. */
-  at(column: number, row: number): Cell | undefined;
+  at(column: number, row: number): BackdropCell | undefined;
   /** Gives back what the cells hold. */
   free(): void;
 }
@@ -40,7 +40,7 @@ export interface Backdrop {
   /** Its owner is on the screen. */
   readonly present: boolean;
   /** Undefined until its picture is there. */
-  readonly cells: Cells | undefined;
+  readonly cells: BackdropGrid | undefined;
   /** The browser refused to draw it. */
   fail(error: unknown): void;
 }
@@ -48,15 +48,13 @@ export interface Backdrop {
 export interface BackdropPainter {
   /** Call it once before each picture: it gives back the chunks that are too many. */
   beginPicture(): void;
+  /** Sorts them in place, from back to front. Call it when one is added and when an `order` changes. */
+  sort(backdrops: Backdrop[]): void;
   /** Draws them, the first one at the back. (0, 0) of the context is the top left corner of the view. */
   draw(context: CanvasRenderingContext2D, view: BackdropView, backdrops: Iterable<Backdrop>): void;
   /** The cells of a map. */
-  chunksOf(grid: TileGrid, source: HTMLImageElement, picture: TilePicture): Cells;
+  chunksOf(grid: TileGrid, source: HTMLImageElement, picture: TilePicture): BackdropGrid;
 }
-
-/** From back to front. */
-export const byOrder = (one: Backdrop, other: Backdrop): number =>
-  (one.style.order ?? 0) - (other.style.order ?? 0) || one.rank - other.rank;
 
 /** The tiles of a chunk on each side. Less when they are large: a chunk is not wider than `WIDEST` pixels. */
 const TILES = 16;
@@ -64,7 +62,7 @@ const WIDEST = 1024;
 /** The pixels that the chunks of all the maps keep, when fewer are seen: 64 MB. */
 const MOST = 16_777_216;
 
-interface Chunk extends Cell {
+interface Chunk extends BackdropCell {
   readonly source: HTMLCanvasElement;
   /** The last picture that showed it. */
   seen: number;
@@ -139,6 +137,10 @@ export function createBackdropPainter(): BackdropPainter {
       }
       picture += 1;
     },
+    sort: (backdrops) =>
+      void backdrops.sort(
+        (one, other) => (one.style.order ?? 0) - (other.style.order ?? 0) || one.rank - other.rank,
+      ),
     draw(context, view, backdrops) {
       for (const backdrop of backdrops) {
         const { opacity = 1, visible = true } = backdrop.style;
