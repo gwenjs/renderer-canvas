@@ -1,7 +1,10 @@
 import type { HexColor } from "@gwenjs/schema";
 import type { Copies } from "./copies.js";
 
-/** A part of a picture, copied on its own canvas: with a tint, to repeat without its neighbours, or several times. */
+/**
+ * A part of a picture, copied on its own canvas: with a tint, to repeat without its neighbours, several times, or
+ * `times` larger.
+ */
 export interface Cut {
   readonly canvas: HTMLCanvasElement;
   /** One look less uses it. The last one gives the memory back. */
@@ -17,14 +20,15 @@ export type Cuts = (
   frame: Frame,
   tint: HexColor | undefined,
   copies?: Copies,
+  times?: number,
 ) => Cut;
 
 export function createCuts(): Cuts {
   const held = new WeakMap<HTMLImageElement, Map<string, Shared>>();
-  return (source, frame, tint, copies = [1, 1]) => {
+  return (source, frame, tint, copies = [1, 1], times = 1) => {
     const parts = held.get(source) ?? new Map<string, Shared>();
     held.set(source, parts);
-    const key = `${frame.join()} ${tint} ${copies.join()}`;
+    const key = `${frame.join()} ${tint} ${copies.join()} ${times}`;
     const cut = parts.get(key) ?? {
       canvas: source.ownerDocument.createElement("canvas"),
       users: 0,
@@ -38,7 +42,7 @@ export function createCuts(): Cuts {
       cut.canvas.width = cut.canvas.height = 0;
     };
     try {
-      if (!parts.has(key)) draw(cut.canvas, source, frame, tint, copies);
+      if (!parts.has(key)) draw(cut.canvas, source, frame, tint, copies, times);
     } catch (cause) {
       free();
       throw cause;
@@ -54,14 +58,15 @@ function draw(
   [x, y, w, h]: Frame,
   tint: HexColor | undefined,
   [across, down]: Copies,
+  times: number,
 ): void {
-  const [width, height] = [Math.ceil(w), Math.ceil(h)];
+  const [width, height] = [Math.ceil(w * times), Math.ceil(h * times)];
   canvas.width = width * across;
   canvas.height = height * down;
   const context = canvas.getContext("2d");
   context?.fillRect(0, 0, 1, 1);
   // Too big, a canvas keeps nothing and says nothing. Below, do not read it back: it is slow.
-  const big = Math.max(w, h) > 4096;
+  const big = Math.max(width, height) > 4096;
   if (!context || (big && context.getImageData(0, 0, 1, 1).data[3] === 0))
     throw new Error("The part is too big for a canvas of this browser.");
   context.clearRect(0, 0, 1, 1);

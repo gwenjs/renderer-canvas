@@ -16,11 +16,12 @@ import {
 } from "@gwenjs/renderer-core";
 import type { BoxLook, HexColor, ImageLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
 import { copiesOf, smoothsPatterns, type Copies } from "./copies.js";
-import type { Cut } from "./cuts.js";
+import type { Cut, Cuts } from "./cuts.js";
 import { GwenRendererCanvasError, RendererCanvasErrorCodes, twoCopies } from "./errors.js";
 import { looksOf } from "./looks.js";
 import type { Drawing, Looks } from "./looks.js";
 import type {} from "./types.js";
+import { createStretch, keepsRatio, tryRatio, type Stretch } from "./vectors.js";
 
 export type { AssetRef, ImageLook } from "@gwenjs/schema";
 export type { BoxLook, HexColor, VisualHandle, VisualStyle } from "@gwenjs/schema";
@@ -177,6 +178,10 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   // The copies that `from` holds, in a browser that smooths a pattern, and the look they are for.
   let copies: Copies | undefined;
   let copied = "";
+  // In a browser that keeps the ratio of an SVG: what fills the box with the part `stretched`.
+  let cuts: Cuts | undefined;
+  let stretch: Stretch | undefined;
+  let stretched = "";
   let [sx, sy, sw, sh] = [0, 0, 0, 0];
   let [left, top, width, height] = [0, 0, 0, 0];
   const set = useLook<Image>("useImage", look, {
@@ -185,8 +190,11 @@ export const useImage: VisualEntry["useImage"] = (look) => {
     prepare(now, engine, looks, again) {
       const { image } = now;
       if (image.url !== url) {
+        tryRatio(image.url);
         const asked = pictureOf(engine, image);
-        [url, picture, copied] = [image.url, asked, ""];
+        [url, picture, copied, stretched] = [image.url, asked, "", ""];
+        stretch?.free();
+        stretch = undefined;
         // `again` prepares the picture of now, which may be another one since.
         asked.ready.then(asked.source ? undefined : again, (error: unknown) => {
           if (!live || told.has(asked)) return;
@@ -223,6 +231,12 @@ export const useImage: VisualEntry["useImage"] = (look) => {
         const several = copies !== undefined && Math.max(...copies) > 1;
         if (part || several || tint !== undefined) cut = looks.cuts(source, frame, tint, copies);
         from = cut?.canvas ?? source;
+        // A `set` of something else keeps the canvas.
+        if (cut || repeat || frame.join() !== stretched) {
+          stretch?.free();
+          stretch = undefined;
+        }
+        [cuts, stretched] = [looks.cuts, frame.join()];
         [sx, sy, sw, sh] = cut ? [0, 0, Math.ceil(frame[2]), Math.ceil(frame[3])] : frame;
         if (copies && repeat) [sw, sh] = [(sw * width) / repeat[0], (sh * height) / repeat[1]];
         return true;
@@ -235,6 +249,15 @@ export const useImage: VisualEntry["useImage"] = (look) => {
       context.imageSmoothingEnabled = smooth;
       context.scale(now.flipX === true ? -1 : 1, now.flipY === true ? -1 : 1);
       if (from === undefined) return;
+      const source = picture?.source;
+      if (keepsRatio && cuts && source && from === source && now.repeat === undefined) {
+        stretch ??= createStretch(cuts, source, [sx, sy, sw, sh]);
+        const canvas = stretch.canvasFor(context, width, height);
+        if (canvas) {
+          context.drawImage(canvas, left, top, width, height);
+          return;
+        }
+      }
       if (now.repeat === undefined || copies !== undefined) {
         context.drawImage(from, sx, sy, sw, sh, left, top, width, height);
         return;
@@ -254,11 +277,15 @@ export const useImage: VisualEntry["useImage"] = (look) => {
     free() {
       live = false;
       cut?.free();
+      stretch?.free();
     },
   });
   return { set };
 };
 
 /** Loads a picture before a look draws it: it is there from its first frame. */
-export const preloadImage: VisualEntry["preloadImage"] = async (image) =>
-  pictureOf(useEngine("preloadImage"), image).ready;
+export const preloadImage: VisualEntry["preloadImage"] = async (image) => {
+  const picture = pictureOf(useEngine("preloadImage"), image);
+  tryRatio(image.url);
+  return picture.ready;
+};
