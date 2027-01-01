@@ -1,6 +1,7 @@
 /**
- * An SVG file that repeats, drawn by `useImage` in a built game: each copy is as sharp as the same picture drawn
- * alone, whatever the density, the zoom and the size of a copy (renderer-canvas#44).
+ * An SVG file that goes through a canvas, drawn by `useImage` in a built game: with `repeat`, with a `tint`, or a part
+ * that is not hard. It is as sharp as the file drawn alone, whatever the density, the zoom and its size
+ * (renderer-canvas#44).
  */
 import { expect, test } from "@playwright/test";
 import type { Browser, Page } from "@playwright/test";
@@ -14,6 +15,9 @@ const svg = (root: string, ink: string): string =>
 /** Round and oblique sides: each size of it has its own pixels. Its two halves are not the same. */
 const INK =
   '<circle cx="10" cy="10" r="8" fill="#fc0"/><path d="M24 3l12 14M36 3l-12 14" stroke="#f0f" stroke-width="1.5"/>';
+/** The colours of the drawing, each multiplied by this tint. */
+const TINT = "#f80";
+const TINTED = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" viewBox="0 0 40 20"><rect width="40" height="20" fill="#111200"/>${INK.replace("#fc0", "#ff6d00").replace("#f0f", "#f00")}</svg>`;
 const SIZED = svg('width="40" height="20" viewBox="0 0 40 20"', INK);
 const FILES: Record<string, string | Buffer> = {
   "drawing.svg": SIZED,
@@ -26,6 +30,8 @@ const FILES: Record<string, string | Buffer> = {
   // Half of it is not whole: on a canvas of another ratio, Firefox would leave a line on a side.
   "odd.svg":
     '<svg xmlns="http://www.w3.org/2000/svg" width="41" height="21" viewBox="0 0 41 21"><rect width="41" height="21" fill="#124"/></svg>',
+  "tinted.svg": TINTED,
+  "wide.svg": svg('width="2000" height="1000" viewBox="0 0 40 20"', INK),
   "large.svg": svg('width="4000" height="2000" viewBox="0 0 40 20"', INK),
   "drawing.png": png(40, 20, (x, y) => [x * 6, y * 12, 90, 255]),
 };
@@ -110,6 +116,16 @@ interface Case {
   readonly copy: readonly [w: number, h: number];
 }
 
+/** How many pixels are not the same, when they are more than this share of the picture. */
+function differ(drawn: number[], wanted: number[], share = 0): string {
+  expect(new Set(wanted).size).toBeGreaterThan(8);
+  const far = (one: number, two: number): boolean =>
+    [16, 8, 0].some((by) => Math.abs(((one >> by) & 255) - ((two >> by) & 255)) > 24);
+  const bad = drawn.filter((pixel, i) => far(pixel, wanted[i] ?? 0)).length;
+  const back = Number.parseInt(BACK.slice(1), 16);
+  return `${bad <= share * wanted.filter((pixel) => pixel !== back).length ? 0 : bad} wrong`;
+}
+
 /** How many pixels of two copies by two are not those of four looks, one for each copy. */
 async function wrong(page: Page, { look, copy: [w, h] }: Case): Promise<string> {
   const wall = { ...look, w: w * 2, h: h * 2, repeat: [w, h] } as const;
@@ -126,10 +142,7 @@ async function wrong(page: Page, { look, copy: [w, h] }: Case): Promise<string> 
     page,
     places.map((at) => ({ at, images: [alone] })),
   );
-  expect(new Set(wanted).size).toBeGreaterThan(8);
-  const far = (one: number, two: number): boolean =>
-    [16, 8, 0].some((by) => Math.abs(((one >> by) & 255) - ((two >> by) & 255)) > 24);
-  return `${drawn.filter((pixel, i) => far(pixel, wanted[i] ?? 0)).length} wrong`;
+  return differ(drawn, wanted);
 }
 
 const FRAME = [20, 0, 20, 20] as const;
@@ -146,7 +159,65 @@ const CASES: Record<string, Case> = {
   },
 };
 
+/**
+ * A look, and one that draws the same picture from the file itself. Between two powers of two, the canvas is made
+ * smaller: a few pixels are not the same, on the oblique sides.
+ */
+const ALONE: Record<string, readonly [look: ImageLook, same: ImageLook]> = {
+  "a tint": [{ image: DRAWING, tint: TINT }, { image: art("tinted.svg") }],
+  "a tint, larger and hard": [
+    { image: DRAWING, tint: TINT, w: 80, pixelated: true },
+    { image: art("tinted.svg"), w: 80 },
+  ],
+  "a tint, near: at another ratio": [
+    { image: DRAWING, tint: TINT, w: 80, h: 80 },
+    { image: art("tinted.svg"), w: 80, h: 80 },
+  ],
+  "a tint and a part": [
+    { image: DRAWING, tint: TINT, frame: FRAME, flipX: true },
+    { image: art("tinted.svg"), frame: FRAME, flipX: true, pixelated: true },
+  ],
+  "a tint that repeats": [
+    { image: DRAWING, tint: TINT, w: 120, h: 60, repeat: [40, 20] },
+    { image: art("tinted.svg"), w: 120, h: 60, repeat: [40, 20] },
+  ],
+  "a soft part": [
+    { image: DRAWING, frame: FRAME },
+    { image: DRAWING, frame: FRAME, pixelated: true },
+  ],
+  "a soft part, larger": [
+    { image: DRAWING, frame: FRAME, w: 80 },
+    { image: DRAWING, frame: FRAME, w: 80, pixelated: true },
+  ],
+  "a soft part, near: three times larger": [
+    { image: DRAWING, frame: FRAME, w: 60 },
+    { image: DRAWING, frame: FRAME, w: 60, pixelated: true },
+  ],
+};
+
 for (const density of [1, 2]) {
+  test(`an SVG with a tint, or a soft part of it, is as sharp as the file, at density ${density}`, async ({
+    browser,
+  }) => {
+    const page = await open(browser, density);
+    try {
+      const [found, wanted]: [Record<string, string>, Record<string, string>] = [{}, {}];
+      for (const zoom of [1, 2]) {
+        await zoomTo(page, zoom, density);
+        for (const [name, [look, same]] of Object.entries(ALONE)) {
+          wanted[`${name}, zoom ${zoom}`] = "0 wrong";
+          const drawn = await pixelsOf(page, [{ images: [look] }]);
+          const alone = await pixelsOf(page, [{ images: [same] }]);
+          found[`${name}, zoom ${zoom}`] = differ(drawn, alone, name.includes("near") ? 0.01 : 0);
+        }
+      }
+      expect(found).toEqual(wanted);
+      expect(await call(page, "errors")).toEqual([]);
+    } finally {
+      await page.close();
+    }
+  });
+
   test(`each copy of an SVG is as sharp as the file drawn alone, at density ${density}`, async ({
     browser,
   }) => {
@@ -243,14 +314,15 @@ test("another file, another part and a tint free the canvas of an SVG", async ({
     expect(await held(page)).toEqual(["80x40"]);
     expect(await made(page), "another file").toBe(2);
     await call(page, "changeImage", id, 0, { frame: [0, 0, 20, 20], repeat: [20, 20] });
-    // A part that repeats has one in the pixels of the file too, in every look.
-    expect(await held(page)).toEqual(["20x20", "40x40"]);
+    expect(await held(page)).toEqual(["40x40"]);
     await call(page, "changeImage", id, 0, { w: 0 });
     expect(await held(page), "a look that draws nothing").toEqual([]);
     await call(page, "changeImage", id, 0, { w: 100 });
-    expect(await held(page)).toEqual(["20x20", "40x40"]);
+    expect(await held(page)).toEqual(["40x40"]);
     await call(page, "changeImage", id, 0, { tint: "#fff" });
-    expect(await held(page), "the one of a tint").toEqual(["20x20"]);
+    expect(await held(page), "the one of a tint").toEqual(["40x40"]);
+    await call(page, "remove", id);
+    expect(await held(page)).toEqual([]);
   } finally {
     await page.close();
   }
@@ -269,6 +341,83 @@ test("a canvas for an SVG that repeats has at most 16 MB", async ({ browser }) =
     await call(page, "changeImage", two, 0, { repeat: [4000, 2000] });
     expect(await held(page)).toEqual(["1000x500"]);
     expect(await call(page, "errors")).toEqual([]);
+  } finally {
+    await page.close();
+  }
+});
+
+test("a canvas with a tint grows up to 2 MB, and a larger file keeps its size", async ({
+  browser,
+}) => {
+  const page = await open(browser, 1);
+  try {
+    const sizes: Record<string, string[]> = {};
+    const looks: Record<string, ImageLook> = {
+      "a small file": { image: DRAWING, tint: TINT, w: 8000 },
+      "a small file, that repeats": { image: DRAWING, tint: TINT, w: 9000, repeat: [8000, 4000] },
+      "a file above 2 MB, larger": { image: art("wide.svg"), tint: TINT, w: 8000 },
+      "a file above 2 MB, at its size": { image: art("wide.svg"), tint: TINT },
+      "a file above 2 MB, small": { image: art("wide.svg"), tint: TINT, w: 500 },
+      "a file above 16 MB": { image: art("large.svg"), tint: TINT },
+      "a soft part, with no tint": { image: DRAWING, frame: FRAME, w: 20_000 },
+    };
+    for (const [name, look] of Object.entries(looks)) {
+      const id = await add(page, { images: [look] });
+      sizes[name] = await held(page);
+      await call(page, "remove", id);
+    }
+    expect(sizes).toEqual({
+      "a small file": ["640x320"],
+      "a small file, that repeats": ["640x320"],
+      "a file above 2 MB, larger": ["2000x1000"],
+      "a file above 2 MB, at its size": ["2000x1000"],
+      "a file above 2 MB, small": ["500x250"],
+      "a file above 16 MB": ["4000x2000"],
+      "a soft part, with no tint": ["1280x1280"],
+    });
+    expect(await held(page)).toEqual([]);
+    expect(await call(page, "errors")).toEqual([]);
+  } finally {
+    await page.close();
+  }
+});
+
+test("a zoom that goes and comes makes few canvases for a tint, and another tint frees them", async ({
+  browser,
+}) => {
+  const page = await open(browser, 1);
+  try {
+    const id = await add(page, { images: [{ image: DRAWING, tint: TINT }] });
+    for (const zoom of [2, 3, 4, 3, 2, 1, 4, 1]) await zoomTo(page, zoom, 1);
+    expect(await held(page)).toEqual(["40x20", "80x40", "160x80"]);
+    await call(page, "changeImage", id, 0, { opacity: 0.5 });
+    expect(await made(page)).toBe(3);
+    await call(page, "changeImage", id, 0, { tint: "#0f8" });
+    expect(await held(page)).toEqual(["40x20"]);
+    await call(page, "changeImage", id, 0, { tint: undefined });
+    expect(await held(page)).toEqual([]);
+  } finally {
+    await page.close();
+  }
+});
+
+test("a PNG with a tint, and a soft part of it, keep their one canvas in the pixels of the file", async ({
+  browser,
+}) => {
+  const page = await open(browser, 2);
+  try {
+    await page.evaluate(() => void (window.svgAsked = 0));
+    const image = art("drawing.png");
+    await add(page, {
+      images: [
+        { image, tint: TINT },
+        { image, frame: FRAME },
+      ],
+    });
+    await call(page, "look", 0, 3);
+    expect(await held(page)).toEqual(["40x20", "20x20"]);
+    expect(await made(page)).toBe(2);
+    expect(await page.evaluate(() => window.svgAsked)).toBe(0);
   } finally {
     await page.close();
   }
