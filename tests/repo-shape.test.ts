@@ -1,5 +1,7 @@
+import { spawnSync } from "node:child_process";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import e2e from "./e2e/playwright.config.js";
 import { isRecord, readJson, readText, sources } from "./support/repo.js";
 
 const STACK_PIN = /^1\.0\.0-integration\.\d{14}\.g[0-9a-f]{7}$/;
@@ -57,6 +59,36 @@ describe("repository shape", () => {
     expect(ci).not.toMatch(/pull_request:\s*\n\s*branches:/);
     expect(ci).toContain("uses: gwenjs/gwen/.github/workflows/plugin-conformance.yml@v1-alpha");
     expect(ci).toContain("needs: [lint, conformance, e2e]");
+  });
+
+  it("CI has one job for each browser of the specs, with WebKit alone on macOS", () => {
+    const ci = readText(".github/workflows/ci.yml");
+    const jobs = [...ci.matchAll(/^ +- \{ name: (\w+), browser: (\w+), os: (\S+) \}$/gm)];
+    expect(jobs.map(([, ...job]) => job)).toEqual([
+      ["Chromium", "chromium", "ubuntu-latest"],
+      ["Firefox", "firefox", "ubuntu-latest"],
+      ["WebKit", "webkit", "macos-latest"],
+    ]);
+    expect(jobs.map(([, , browser]) => browser)).toEqual(e2e.projects?.map(({ name }) => name));
+    // Two jobs cannot send their results under one name.
+    expect(ci).toContain("name: e2e-results-${{ matrix.browser }}\n");
+  });
+
+  it("CI Status is green when each job is, and never when one failed, was cancelled, was skipped or is not there", () => {
+    const ci = readText(".github/workflows/ci.yml");
+    const status = ci.slice(ci.indexOf("  ci-status:\n"));
+    expect(status).toContain("    if: always()\n");
+    const script = status.slice(status.indexOf("run: |\n") + 7);
+    const exit = (results: Record<string, string>): number | null =>
+      spawnSync("bash", [
+        "-ec",
+        script.replace(/\$\{\{ needs\.(\w+)\.result \}\}/g, (_, job: string) => results[job] ?? ""),
+      ]).status;
+    const green = { lint: "success", conformance: "success", e2e: "success" };
+    expect(exit(green)).toBe(0);
+    for (const job of Object.keys(green))
+      for (const result of ["failure", "cancelled", "skipped", ""])
+        expect(exit({ ...green, [job]: result }), `${job}: "${result}"`).toBe(1);
   });
 
   it("the first release is 0.1.0, and release-please then follows the version of package.json", () => {
