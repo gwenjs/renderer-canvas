@@ -184,7 +184,8 @@ export async function countDraws(page: Page): Promise<Count> {
   return page.evaluate(async () => {
     window.backdropDraws = { now: 0, last: 0 };
     for (let i = 0; i < 3; i += 1) await new Promise((done) => requestAnimationFrame(done));
-    const made = window.backdropChunks ?? [];
+    // The one of one pixel is how gwen sees that the browser lost the others.
+    const made = (window.backdropChunks ?? []).filter(({ height }) => height !== 1);
     const held = made.filter(({ width }) => width > 0);
     const pixels = held.reduce((sum, { width, height }) => sum + width * height, 0);
     return { draws: window.backdropDraws.last, chunks: held.length, pixels, made: made.length };
