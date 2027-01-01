@@ -1,12 +1,15 @@
 /**
  * An SVG file that a browser does not draw well by itself. At another ratio than its own, Firefox keeps the ratio of
- * the file inside the box, in place of filling it. In a pattern, each browser enlarges the pixels of the file. A canvas
- * of the right size does both.
+ * the file inside the box, in place of filling it. In a pattern, and with a tint or a soft part, which go through a
+ * canvas, each browser enlarges the pixels of the file. A canvas of the right size does all of them.
  */
+import type { HexColor } from "@gwenjs/schema";
 import type { Cut, Cuts, Frame } from "./cuts.js";
 
 /** The most pixels of such a canvas: 16 MB. */
 const MOST = 4_194_304;
+/** With a tint, which goes through each pixel: 2 MB. Above, it takes more than 8 ms, and the game misses a frame. */
+const MOST_TINTED = 524_288;
 /** Its longest side: one more, and Firefox has no canvas. */
 const LONGEST = 32_767;
 /** Urls that name their kind, before `?` or `#`. */
@@ -53,9 +56,9 @@ export function isVector({ src }: HTMLImageElement): boolean {
     .some((one) => "contentType" in one && one.contentType === "image/svg+xml");
 }
 
-/** A canvas of `w` by `h` units, `by` times as large, has its memory. */
-const fits = (w: number, h: number, by: number): boolean =>
-  w * h * by ** 2 <= MOST && Math.max(w, h) * by <= LONGEST;
+/** A canvas of `w` by `h` units, `by` times as large, has at most `most` pixels. */
+export const fits = (w: number, h: number, by: number, most = MOST): boolean =>
+  w * h * by ** 2 <= most && Math.max(w, h) * by <= LONGEST;
 
 /** The pixels of the screen for one unit, on each axis: the camera, the density and the actor are in it. */
 function scaleOf(context: CanvasRenderingContext2D): readonly [across: number, down: number] {
@@ -63,44 +66,61 @@ function scaleOf(context: CanvasRenderingContext2D): readonly [across: number, d
   return [Math.hypot(a, b), Math.hypot(c, d)];
 }
 
-/** A part of an SVG that repeats: one copy, as large as the screen shows it. */
+/** A part of an SVG on a canvas, as large as the screen shows it: one copy, when it repeats. */
 export interface Tiles {
   /** The size of a copy, and the corner that they start from. */
   place(width: number, height: number, left: number, top: number): void;
-  /** Undefined: the copy is too large for a canvas, or the file itself is. */
+  /** What to draw in the place of one copy. Undefined: the file itself, which is too large for a canvas. */
+  canvasFor(context: CanvasRenderingContext2D): HTMLCanvasElement | undefined;
   patternFor(context: CanvasRenderingContext2D): CanvasPattern | undefined;
   free(): void;
 }
 
-export function createTiles(cuts: Cuts, source: HTMLImageElement, frame: Frame): Tiles {
+interface Tile {
+  readonly cut: Cut;
+  pattern?: CanvasPattern | undefined;
+}
+
+export function createTiles(
+  cuts: Cuts,
+  source: HTMLImageElement,
+  frame: Frame,
+  tint: HexColor | undefined,
+): Tiles {
   const [, , w, h] = frame;
+  const most = tint === undefined ? MOST : MOST_TINTED;
   // One for each power of two, all kept: a zoom that goes and comes, and two viewports, make none again.
-  const held = new Map<number, { readonly cut: Cut; pattern?: CanvasPattern | undefined }>();
+  const held = new Map<number, Tile>();
   let [width, height, left, top] = [0, 0, 0, 0];
   const whole = (by: number): boolean => Number.isInteger(w * by) && Number.isInteger(h * by);
+  const tileFor = (context: CanvasRenderingContext2D): Tile | undefined => {
+    const [across, down] = scaleOf(context);
+    // The sum of a camera is not exact: 2.0000001 is 2.
+    const wanted = Math.max((across * width) / w, (down * height) / h) * (1 - 1e-6);
+    let by = 1;
+    while (by < wanted && fits(w, h, by * 2, most)) by *= 2;
+    // A side that is not whole would leave a line between two copies.
+    while (by / 2 >= wanted && whole(by / 2)) by /= 2;
+    if (!fits(w, h, by)) return undefined;
+    const one = held.get(by) ?? { cut: cuts(source, frame, tint, undefined, by) };
+    held.set(by, one);
+    return one;
+  };
   return {
     place(...now) {
       [width, height, left, top] = now;
       for (const one of held.values()) one.pattern = undefined;
     },
+    canvasFor: (context) => tileFor(context)?.cut.canvas,
     patternFor(context) {
-      const [across, down] = scaleOf(context);
-      // The sum of a camera is not exact: 2.0000001 is 2.
-      const wanted = Math.max((across * width) / w, (down * height) / h) * (1 - 1e-6);
-      let by = 1;
-      while (by < wanted && fits(w, h, by * 2)) by *= 2;
-      // A side that is not whole would leave a line between two copies.
-      while (by / 2 >= wanted && whole(by / 2)) by /= 2;
-      if (!fits(w, h, by)) return undefined;
-      const one = held.get(by) ?? { cut: cuts(source, frame, undefined, undefined, by) };
-      held.set(by, one);
-      if (one.pattern === undefined) {
+      const one = tileFor(context);
+      if (one && one.pattern === undefined) {
         const { canvas } = one.cut;
         one.pattern = context.createPattern(canvas, "repeat") ?? undefined;
         const [a, d] = [width / canvas.width, height / canvas.height];
         one.pattern?.setTransform({ a, d, e: left, f: top });
       }
-      return one.pattern;
+      return one?.pattern;
     },
     free() {
       for (const { cut } of held.values()) cut.free();
