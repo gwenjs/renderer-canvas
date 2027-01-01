@@ -23,14 +23,15 @@ import { looksOf } from "./looks.js";
 import { askPicture, report } from "./pictures.js";
 import type {} from "./types.js";
 
-export type { BackdropStyle, TileGrid, TilesHandle, TilesLook } from "@gwenjs/schema";
+export type { BackdropHandle, BackdropStyle, SceneryLook } from "@gwenjs/schema";
+export type { TileGrid, TilesHandle, TilesLook } from "@gwenjs/schema";
 
 type Writable<T> = { -readonly [K in keyof T]: T[K] };
 /** A backdrop of the game. */
 type Layer = Writable<Backdrop> & { readonly front: boolean; end(): void };
 
 /** The backdrops of one renderer. */
-export interface Backdrops extends Pick<BackdropPainter, "beginPicture" | "chunksOf"> {
+export interface Backdrops extends Pick<BackdropPainter, "beginPicture" | "chunksOf" | "copiesOf"> {
   add(layer: Layer): void;
   drop(layer: Layer): void;
   /** Its order changed. */
@@ -49,17 +50,16 @@ export interface Backdrops extends Pick<BackdropPainter, "beginPicture" | "chunk
 function createBackdrops(engine: GwenEngine): Backdrops {
   const cameras = engine.inject("cameraManager");
   const screen = engine.inject("screenService");
-  const { beginPicture, chunksOf, draw, sort } = createBackdropPainter();
+  const painter = createBackdropPainter();
   /** From back to front. */
   const [behind, before]: [Layer[], Layer[]] = [[], []];
   const sideOf = ({ front }: { readonly front: boolean }) => (front ? before : behind);
   const view = { x: 0, y: 0, zoom: 1, density: 1, width: 0, height: 0, angle: 0 };
   return {
-    beginPicture,
-    chunksOf,
+    ...painter,
     add: (layer) => void sideOf(layer).push(layer),
     drop: (layer) => void sideOf(layer).splice(sideOf(layer).indexOf(layer), 1),
-    sort: (layer) => sort(sideOf(layer)),
+    sort: (layer) => painter.sort(sideOf(layer)),
     draw(context, { x, y, width, height }, from, front) {
       const side = sideOf({ front });
       if (side.length === 0) return;
@@ -72,13 +72,15 @@ function createBackdrops(engine: GwenEngine): Backdrops {
       } else {
         view.density = screen.getOrCreateInfo(from.viewportId).dpr;
         const camera = cameras.get(from.viewportId);
-        // `view.angle` is not read: a camera that turns comes with the scenery.
-        if (camera) [view.x, view.y, , , , , view.zoom] = readCameraPose(engine, camera);
+        if (camera) [view.x, view.y, , , , view.angle, view.zoom] = readCameraPose(engine, camera);
       }
       context.setTransform(1, 0, 0, 1, x, y);
-      draw(context, view, side);
+      painter.draw(context, view, side);
     },
-    end: () => [...behind, ...before].forEach((layer) => layer.end()),
+    end() {
+      [...behind, ...before].forEach((layer) => layer.end());
+      painter.end();
+    },
   };
 }
 
@@ -128,7 +130,12 @@ function useBackdrop(
     },
   };
   const start = (): void => {
-    if (live && picture.source) layer.cells ??= cellsOf(backdrops, picture.source);
+    if (!live || !picture.source) return;
+    try {
+      layer.cells ??= cellsOf(backdrops, picture.source);
+    } catch (error) {
+      layer.fail(error);
+    }
   };
   // First: with no owner, it is this call that throws, with the name of the function.
   useOwnerVisibility(name, (shown) => void (layer.present = shown));
@@ -161,3 +168,7 @@ export const useTiles: BackdropEntry["useTiles"] = ({ grid: given, ...look }) =>
     return backdrops.chunksOf(grid, source, picture);
   });
 };
+
+/** Draws a picture of the scenery. Call it in the factory of a scene, a system or an actor. */
+export const useScenery: BackdropEntry["useScenery"] = ({ repeat, ...look }) =>
+  useBackdrop("useScenery", look, (backdrops, source) => backdrops.copiesOf(source, repeat));

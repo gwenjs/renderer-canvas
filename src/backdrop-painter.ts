@@ -10,7 +10,7 @@ import {
   writeBackdropCells,
   writeBackdropOrigin,
 } from "@gwenjs/renderer-core";
-import type { BackdropStyle, TileGrid } from "@gwenjs/schema";
+import type { BackdropStyle, SceneryLook, TileGrid } from "@gwenjs/schema";
 
 /** What a cell shows, from its top left corner. One pixel of it is one world unit. */
 export interface BackdropCell {
@@ -54,6 +54,10 @@ export interface BackdropPainter {
   draw(context: CanvasRenderingContext2D, view: BackdropView, backdrops: Iterable<Backdrop>): void;
   /** The cells of a map. */
   chunksOf(grid: TileGrid, source: HTMLImageElement, picture: TilePicture): BackdropGrid;
+  /** The cells of a picture of the scenery. */
+  copiesOf(source: HTMLImageElement, repeat?: SceneryLook["repeat"]): BackdropGrid;
+  /** Gives everything back: the chunks, and the canvas of a camera that turns. */
+  end(): void;
 }
 
 /** The tiles of a chunk on each side. Less when they are large: a chunk is not wider than `WIDEST` pixels. */
@@ -201,5 +205,7 @@ export function createBackdropPainter(): BackdropPainter {
         free: () => made.forEach((chunk) => chunk?.drop()),
       };
     },
+    copiesOf: () => ({ width: 0, height: 0, columns: 0, rows: 0, at: () => undefined, free() {} }),
+    end() {},
   };
 }
