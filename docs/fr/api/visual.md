@@ -55,7 +55,7 @@ Sans `w` ni `h`, la taille est celle de la `frame`, ou du fichier : une unité p
 ## Règles
 
 - Une apparence suit son acteur : sa place, sa rotation et son échelle. Un acteur sans transform 2D est en (0, 0).
-- Une apparence est cachée quand son acteur attend dans son pool, quand le jeu le met en pause et quand sa scène dort. Sous une scène modale, elle est encore dessinée. Une apparence créée dans le `enter` d'un état de `useStates()` ne voit pas la pause de l'acteur : elle reste dessinée. Une apparence part avec son acteur.
+- Une apparence est cachée quand son acteur attend dans son pool, quand le jeu le met en pause et quand sa scène dort. Sous une scène modale, elle est encore dessinée. Une apparence part avec son acteur.
 - Chaque viewport montre le jeu avec sa propre caméra. Dans un viewport sans caméra, ou avec une caméra en perspective, (0, 0) est le milieu du viewport.
 - Rien n'est dessiné avant que le fichier soit là. `preloadImage` donne une promesse qui se termine quand il l'est, ou qui rejette avec `RENDERER:IMAGE_LOAD_FAILED`.
 - Rendez-la depuis `onPreload`, et la scène a ses images dès son premier affichage. Si un fichier n'est pas là, la scène ne s'ouvre pas : le jeu reste sur la scène en cours, avec `CORE:SCENE_PRELOAD_FAILED`. Pour la première scène, le jeu ne démarre pas. Sans préchargement, la scène s'ouvre, cette apparence n'est pas dessinée, et l'erreur est sur `engine.errors`.
