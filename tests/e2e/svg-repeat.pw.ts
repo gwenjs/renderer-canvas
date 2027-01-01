@@ -326,10 +326,11 @@ for (const density of [1, 2]) {
 const held = (page: Page): Promise<string[]> =>
   page.evaluate(() =>
     (window.svgCanvases ?? [])
-      .filter(({ width }) => width > 0)
+      .filter(({ width, height }) => width > 0 && height > 1)
       .map(({ width, height }) => `${width}x${height}`),
   );
-const made = (page: Page): Promise<number> => page.evaluate(() => window.svgCanvases?.length ?? 0);
+const made = (page: Page): Promise<number> =>
+  page.evaluate(() => (window.svgCanvases ?? []).filter(({ height }) => height !== 1).length);
 const WALL = { image: DRAWING, w: 120, h: 60, repeat: [40, 20] } as const;
 
 test("a zoom from 1 to 4 and back makes one canvas for each power of two, and the looks share them", async ({

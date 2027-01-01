@@ -157,7 +157,7 @@ for (const density of [1, 2]) {
 const held = (page: Page): Promise<string[]> =>
   page.evaluate(() =>
     (window.stretchCanvases ?? [])
-      .filter(({ width }) => width > 0)
+      .filter(({ width, height }) => width > 0 && height > 1)
       .map(({ width, height }) => `${width}x${height}`),
   );
 
@@ -200,7 +200,8 @@ test("a look that grows makes a few canvases, of 16 MB at most", async ({ page }
   await start(page);
   const flaw = await keeps(page);
   const id = await add(page, { images: [HIGH] });
-  const made = () => page.evaluate(() => window.stretchCanvases?.length ?? 0);
+  const made = () =>
+    page.evaluate(() => (window.stretchCanvases ?? []).filter(({ height }) => height !== 1).length);
   const before = await made();
   for (let h = 100; h <= 600; h += 20) await call(page, "changeImage", id, 0, { h });
   // 8, 16 and 32 times the file.

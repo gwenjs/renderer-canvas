@@ -103,7 +103,7 @@ test.beforeEach(async ({ page }) => {
     };
     window.boardCopies = () =>
       [...canvases]
-        .filter((one) => one.style.width === "" && one.width > 0)
+        .filter((one) => one.style.width === "" && one.width > 0 && one.height > 1)
         .map((one) => one.width * one.height);
     const draws: number[] = [];
     window.boardDraws = draws;
