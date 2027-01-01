@@ -1,6 +1,7 @@
 /**
- * An SVG file at another ratio than its own. Firefox keeps the ratio of the file inside the box, in place of filling
- * it. A canvas fills it in every browser.
+ * An SVG file that a browser does not draw well by itself. At another ratio than its own, Firefox keeps the ratio of
+ * the file inside the box, in place of filling it. In a pattern, each browser enlarges the pixels of the file. A canvas
+ * of the right size does both.
  */
 import type { Cut, Cuts, Frame } from "./cuts.js";
 
@@ -43,13 +44,68 @@ export function tryRatio(url: string): void {
     .catch(() => {});
 }
 
-/** The picture is an SVG that Firefox does not stretch. A `blob:` url does not say it. */
-function isVector({ src }: HTMLImageElement): boolean {
-  if (BITMAP.test(src) || FILLS.test(src)) return false;
+/** The picture is an SVG. A `blob:` url does not say it, nor does Safari for an address with no extension. */
+export function isVector({ src }: HTMLImageElement): boolean {
+  if (BITMAP.test(src)) return false;
   if (SVG.test(src)) return true;
   return performance
     .getEntriesByName(src.replace(/#.*/, ""), "resource")
     .some((one) => "contentType" in one && one.contentType === "image/svg+xml");
+}
+
+/** A canvas of `w` by `h` units, `by` times as large, has its memory. */
+const fits = (w: number, h: number, by: number): boolean =>
+  w * h * by ** 2 <= MOST && Math.max(w, h) * by <= LONGEST;
+
+/** The pixels of the screen for one unit, on each axis: the camera, the density and the actor are in it. */
+function scaleOf(context: CanvasRenderingContext2D): readonly [across: number, down: number] {
+  const { a, b, c, d } = context.getTransform();
+  return [Math.hypot(a, b), Math.hypot(c, d)];
+}
+
+/** A part of an SVG that repeats: one copy, as large as the screen shows it. */
+export interface Tiles {
+  /** The size of a copy, and the corner that they start from. */
+  place(width: number, height: number, left: number, top: number): void;
+  /** Undefined: the copy is too large for a canvas, or the file itself is. */
+  patternFor(context: CanvasRenderingContext2D): CanvasPattern | undefined;
+  free(): void;
+}
+
+export function createTiles(cuts: Cuts, source: HTMLImageElement, frame: Frame): Tiles {
+  const [, , w, h] = frame;
+  // One for each power of two, all kept: a zoom that goes and comes, and two viewports, make none again.
+  const held = new Map<number, { readonly cut: Cut; pattern?: CanvasPattern | undefined }>();
+  let [width, height, left, top] = [0, 0, 0, 0];
+  const whole = (by: number): boolean => Number.isInteger(w * by) && Number.isInteger(h * by);
+  return {
+    place(...now) {
+      [width, height, left, top] = now;
+      for (const one of held.values()) one.pattern = undefined;
+    },
+    patternFor(context) {
+      const [across, down] = scaleOf(context);
+      // The sum of a camera is not exact: 2.0000001 is 2.
+      const wanted = Math.max((across * width) / w, (down * height) / h) * (1 - 1e-6);
+      let by = 1;
+      while (by < wanted && fits(w, h, by * 2)) by *= 2;
+      // A side that is not whole would leave a line between two copies.
+      while (by / 2 >= wanted && whole(by / 2)) by /= 2;
+      if (!fits(w, h, by)) return undefined;
+      const one = held.get(by) ?? { cut: cuts(source, frame, undefined, undefined, by) };
+      held.set(by, one);
+      if (one.pattern === undefined) {
+        const { canvas } = one.cut;
+        one.pattern = context.createPattern(canvas, "repeat") ?? undefined;
+        const [a, d] = [width / canvas.width, height / canvas.height];
+        one.pattern?.setTransform({ a, d, e: left, f: top });
+      }
+      return one.pattern;
+    },
+    free() {
+      for (const { cut } of held.values()) cut.free();
+    },
+  };
 }
 
 /** A part of a picture that takes the ratio of its box. */
@@ -64,24 +120,21 @@ export interface Stretch {
 }
 
 export function createStretch(cuts: Cuts, source: HTMLImageElement, frame: Frame): Stretch {
-  const vector = isVector(source);
+  const vector = isVector(source) && !FILLS.test(source.src);
   const [, , w, h] = frame;
-  const fits = (by: number): boolean => w * h * by ** 2 <= MOST && Math.max(w, h) * by <= LONGEST;
   let cut: Cut | undefined;
   let times = 0;
   return {
     canvasFor(context, width, height) {
       if (!vector) return undefined;
-      // The pixels of the screen for one unit of the file: the camera, the density and the actor are in it.
-      const { a, b, c, d } = context.getTransform();
-      const across = (Math.hypot(a, b) * width) / w;
-      const down = (Math.hypot(c, d) * height) / h;
+      const scale = scaleOf(context);
+      const [across, down] = [(scale[0] * width) / w, (scale[1] * height) / h];
       // Not a division: an actor can have a scale of 0.
       if (Math.abs(across - down) <= 1e-6 * down) return undefined;
       // A power of two, and never less than before: a look that grows makes few of them.
       let needed = 1;
-      while (!fits(needed)) needed /= 2;
-      while (needed < Math.max(across, down) && fits(needed * 2)) needed *= 2;
+      while (!fits(w, h, needed)) needed /= 2;
+      while (needed < Math.max(across, down) && fits(w, h, needed * 2)) needed *= 2;
       if (needed > times) {
         const old = cut;
         cut = cuts(source, frame, undefined, undefined, needed);

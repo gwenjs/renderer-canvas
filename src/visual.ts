@@ -21,7 +21,8 @@ import { GwenRendererCanvasError, RendererCanvasErrorCodes, twoCopies } from "./
 import { looksOf } from "./looks.js";
 import type { Drawing, Looks } from "./looks.js";
 import type {} from "./types.js";
-import { createStretch, keepsRatio, tryRatio, type Stretch } from "./vectors.js";
+import { createStretch, createTiles, isVector, keepsRatio, tryRatio } from "./vectors.js";
+import type { Stretch, Tiles } from "./vectors.js";
 
 export type { AssetRef, ImageLook } from "@gwenjs/schema";
 export type { BoxLook, HexColor, VisualHandle, VisualStyle } from "@gwenjs/schema";
@@ -182,6 +183,9 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   let cuts: Cuts | undefined;
   let stretch: Stretch | undefined;
   let stretched = "";
+  // An SVG that repeats: its copies, and the part they are for.
+  let sharp: Tiles | undefined;
+  let sharpened = "";
   let [sx, sy, sw, sh] = [0, 0, 0, 0];
   let [left, top, width, height] = [0, 0, 0, 0];
   const set = useLook<Image>("useImage", look, {
@@ -192,9 +196,10 @@ export const useImage: VisualEntry["useImage"] = (look) => {
       if (image.url !== url) {
         tryRatio(image.url);
         const asked = pictureOf(engine, image);
-        [url, picture, copied, stretched] = [image.url, asked, "", ""];
+        [url, picture, copied, stretched, sharpened] = [image.url, asked, "", "", ""];
         stretch?.free();
-        stretch = undefined;
+        sharp?.free();
+        stretch = sharp = undefined;
         // `again` prepares the picture of now, which may be another one since.
         asked.ready.then(asked.source ? undefined : again, (error: unknown) => {
           if (!live || told.has(asked)) return;
@@ -212,7 +217,11 @@ export const useImage: VisualEntry["useImage"] = (look) => {
         const { frame = [0, 0, source.naturalWidth, source.naturalHeight], repeat, tint } = now;
         [width, height] = sizeOf(now, frame[2], frame[3]);
         const copy = repeat ?? [width, height];
-        if (!(Math.min(frame[2], frame[3], width, height, ...copy) > 0)) return false;
+        if (!(Math.min(frame[2], frame[3], width, height, ...copy) > 0)) {
+          sharp?.free();
+          [sharp, sharpened] = [undefined, ""];
+          return false;
+        }
         left = -(now.anchor?.[0] ?? 0.5) * width;
         top = -(now.anchor?.[1] ?? 0.5) * height;
         if (now.flipX === true) left = -left - width;
@@ -237,6 +246,14 @@ export const useImage: VisualEntry["useImage"] = (look) => {
           stretch = undefined;
         }
         [cuts, stretched] = [looks.cuts, frame.join()];
+        // Not in Safari with `pixelated`: the copies are on one canvas.
+        const repeats = repeat && copies === undefined && tint === undefined;
+        if (!repeats || stretched !== sharpened) {
+          sharp?.free();
+          sharp = repeats && isVector(source) ? createTiles(cuts, source, frame) : undefined;
+          sharpened = repeats ? stretched : "";
+        }
+        sharp?.place(copy[0], copy[1], left, top);
         [sx, sy, sw, sh] = cut ? [0, 0, Math.ceil(frame[2]), Math.ceil(frame[3])] : frame;
         if (copies && repeat) [sw, sh] = [(sw * width) / repeat[0], (sh * height) / repeat[1]];
         return true;
@@ -262,22 +279,25 @@ export const useImage: VisualEntry["useImage"] = (look) => {
         context.drawImage(from, sx, sy, sw, sh, left, top, width, height);
         return;
       }
-      if (tiles === undefined) {
+      const drawn = sharp?.patternFor(context);
+      if (drawn === undefined && tiles === undefined) {
         tiles = context.createPattern(from, "repeat");
         tiles?.setTransform({ a: now.repeat[0] / sw, d: now.repeat[1] / sh, e: left, f: top });
       }
+      const fill = drawn ?? tiles;
       // Safari does this with an SVG file that has no size.
-      if (tiles === null)
+      if (!fill)
         throw new Error(
           "The browser cannot repeat it. An SVG file needs a width and a height, in pixels.",
         );
-      context.fillStyle = tiles;
+      context.fillStyle = fill;
       context.fillRect(left, top, width, height);
     },
     free() {
       live = false;
       cut?.free();
       stretch?.free();
+      sharp?.free();
     },
   });
   return { set };
