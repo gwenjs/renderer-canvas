@@ -22,7 +22,11 @@ export default defineConfig({
   projects: [
     { name: "chromium" },
     { name: "firefox", testMatch: ELSEWHERE, use: { browserName: "firefox" } },
-    { name: "webkit", testMatch: ELSEWHERE, use: { browserName: "webkit" } },
+    {
+      name: "webkit",
+      testMatch: [...ELSEWHERE, "**/lost.pw.ts"],
+      use: { browserName: "webkit" },
+    },
   ],
   // The empty game on the base URL, the board of looks, the texts, a game in an element of its page,
   // a game on a development server, the maps of tiles, then one with physics.
