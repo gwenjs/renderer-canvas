@@ -76,10 +76,11 @@ function useBackdrop(
   };
   // First: with no owner, it is this call that throws, with the name of the function.
   useOwnerVisibility(name, (shown) => void (layer.present = shown));
+  // Before `onCleanup`: a factory that fails below takes this one off the list, and no other.
+  backdrops.add(layer);
   onCleanup(layer.end);
   const picture = askPicture(engine, image, () => live, start);
   start();
-  backdrops.add(layer);
   backdrops.sort(layer);
   return {
     set(change) {
