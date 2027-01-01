@@ -15,5 +15,5 @@
     "vite.config.ts",
     "vitest.config.ts"
   ],
-  "exclude": ["tests/drawing", "tests/hud"]
+  "exclude": ["tests/backdrop", "tests/drawing", "tests/hud"]
 }
