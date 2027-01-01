@@ -19,6 +19,7 @@ import { looksOf } from "./looks.js";
 import { askPicture, report } from "./pictures.js";
 import type {} from "./types.js";
 
+export type { BackdropHandle, BackdropStyle, SceneryLook } from "@gwenjs/schema";
 export type { TileGrid, TilesHandle, TilesLook } from "@gwenjs/schema";
 
 /** The style of a game, that shares nothing with its object. */
@@ -106,3 +107,6 @@ export const useTiles: BackdropEntry["useTiles"] = ({ grid: given, ...look }) =>
     return backdrops.chunksOf(grid, source, picture);
   });
 };
+
+/** Draws a picture of the scenery. Call it in the factory of a scene, a system or an actor. */
+export const useScenery: BackdropEntry["useScenery"] = () => ({ set() {} });
