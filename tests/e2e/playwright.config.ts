@@ -2,6 +2,8 @@ import path from "node:path";
 import { defineConfig } from "@playwright/test";
 
 const root = path.resolve(import.meta.dirname, "../..");
+/** What each browser does its own way: the size and the ratio of an SVG, and a pattern that is enlarged. */
+const ELSEWHERE = ["**/svg-size.pw.ts", "**/svg-stretch.pw.ts", "**/repeat.pw.ts"];
 
 export default defineConfig({
   testDir: ".",
@@ -13,17 +15,8 @@ export default defineConfig({
   use: { baseURL: "http://127.0.0.1:4190", browserName: "chromium", trace: "retain-on-failure" },
   projects: [
     { name: "chromium" },
-    // What each browser does its own way: the size of an SVG that says none, and a pattern that is enlarged.
-    {
-      name: "firefox",
-      testMatch: ["**/svg-size.pw.ts", "**/repeat.pw.ts"],
-      use: { browserName: "firefox" },
-    },
-    {
-      name: "webkit",
-      testMatch: ["**/svg-size.pw.ts", "**/repeat.pw.ts"],
-      use: { browserName: "webkit" },
-    },
+    { name: "firefox", testMatch: ELSEWHERE, use: { browserName: "firefox" } },
+    { name: "webkit", testMatch: ELSEWHERE, use: { browserName: "webkit" } },
   ],
   // The empty game on the base URL, the board of looks, the texts, a game in an element of its page,
   // then a game on a development server.
