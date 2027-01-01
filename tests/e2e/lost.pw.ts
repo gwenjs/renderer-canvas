@@ -103,6 +103,10 @@ const listening = (page: Page): Promise<number> =>
       }).length,
   );
 
+/** How many canvases have listened since the start. */
+const listened = (page: Page): Promise<number> =>
+  page.evaluate(() => (window.lostCanvases ?? []).filter(({ height }) => height === 1).length);
+
 /** Keeps the pixels of each look, or says how many are not the ones that were kept. */
 const pixels = (page: Page, keep: boolean): Promise<number[]> =>
   page.evaluate(
@@ -144,7 +148,10 @@ async function lose(page: Page, browserName: string): Promise<void> {
   } else {
     await page.evaluate(async () => {
       const all = (window.lostCanvases ?? []).filter(({ width }) => width > 0);
-      const context = all.find(({ height }) => height === 1)?.getContext("webgl");
+      const context = all
+        .filter(({ height }) => height === 1)
+        .map((canvas) => canvas.getContext("webgl"))
+        .find((one) => one?.isContextLost() === false);
       const tool = context?.getExtension("WEBGL_lose_context");
       const heard = (type: string) =>
         new Promise((done) => context?.canvas.addEventListener(type, done, { once: true }));
@@ -249,4 +256,36 @@ test("only a game that keeps a canvas listens to the browser, with one canvas, u
   expect(await listening(page), "two canvases are kept").toBe(1);
   await page.evaluate(() => window.boardLab?.stop?.());
   expect(await listening(page), "the game is over").toBe(0);
+});
+
+test("an animation that makes a canvas for each of its frames listens with one canvas", async ({
+  page,
+}) => {
+  const ids = [await add(page, { images: [{ ...FILE, ...PART }] })];
+  ids.push(await add(page, { at: [0, 100], images: [{ ...DRAWING, ...PART }] }));
+  const before = await page.evaluate(() => window.lostCanvases?.length ?? 0);
+  for (let i = 1; i <= 20; i += 1)
+    for (const id of ids) await call(page, "changeImage", id, 0, { frame: [i, 2, 20, 16] });
+  const made = (await page.evaluate(() => window.lostCanvases?.length ?? 0)) - before;
+  expect(made, "the canvases of the animation").toBeGreaterThanOrEqual(38);
+  expect(await listened(page)).toBe(1);
+});
+
+test("when Safari drops the canvas that listens, the next copy makes it again, and a loss is heard", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "webkit", "the other browsers listen with no WebGL context");
+  await add(page, { at: placeOf(2), images: [{ ...FILE, tint: "#f80" }] });
+  await page.evaluate(() => {
+    const canvas = window.lostCanvases?.find(({ height }) => height === 1);
+    canvas?.getContext("webgl")?.getExtension("WEBGL_lose_context")?.loseContext();
+  });
+  await expect.poll(() => listening(page), "dropped").toBe(0);
+  await add(page, { at: placeOf(4), images: [{ ...FILE, ...PART }] });
+  await add(page, { at: placeOf(5), images: [{ ...DRAWING, ...PART }] });
+  expect(await listened(page), "asked again once").toBe(2);
+  await addAll(page);
+  await lose(page, browserName);
+  await expect.poll(() => wrong(page), "the pixels that are wrong").toEqual(NONE);
 });
