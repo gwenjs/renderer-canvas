@@ -3,7 +3,12 @@ import { defineConfig } from "@playwright/test";
 
 const root = path.resolve(import.meta.dirname, "../..");
 /** What each browser does its own way: the size and the ratio of an SVG, and a pattern that is enlarged. */
-const ELSEWHERE = ["**/svg-size.pw.ts", "**/svg-stretch.pw.ts", "**/repeat.pw.ts"];
+const ELSEWHERE = [
+  "**/svg-size.pw.ts",
+  "**/svg-repeat.pw.ts",
+  "**/svg-stretch.pw.ts",
+  "**/repeat.pw.ts",
+];
 
 export default defineConfig({
   testDir: ".",
