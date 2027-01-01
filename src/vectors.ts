@@ -87,12 +87,18 @@ export function createTiles(
   frame: Frame,
   tint: HexColor | undefined,
 ): Tiles {
-  const [, , w, h] = frame;
+  const [x, y, w, h] = frame;
   const most = tint === undefined ? MOST : MOST_TINTED;
   // One for each power of two, all kept: a zoom that goes and comes, and two viewports, make none again.
   const held = new Map<number, Tile>();
   let [width, height, left, top] = [0, 0, 0, 0];
   const whole = (by: number): boolean => Number.isInteger(w * by) && Number.isInteger(h * by);
+  // Firefox mixes the two parts in a pixel that an edge goes through: there, the whole pixels inside the edges.
+  const inside = (by: number): Frame => {
+    const [x1, y1] = [Math.ceil(x * by) / by, Math.ceil(y * by) / by];
+    const [x2, y2] = [Math.floor((x + w) * by) / by, Math.floor((y + h) * by) / by];
+    return keepsRatio && x2 > x1 && y2 > y1 ? [x1, y1, x2 - x1, y2 - y1] : frame;
+  };
   const tileFor = (context: CanvasRenderingContext2D): Tile | undefined => {
     const [across, down] = scaleOf(context);
     // The sum of a camera is not exact: 2.0000001 is 2.
@@ -102,7 +108,7 @@ export function createTiles(
     // A side that is not whole would leave a line between two copies.
     while (by / 2 >= wanted && whole(by / 2)) by /= 2;
     if (!fits(w, h, by)) return undefined;
-    const one = held.get(by) ?? { cut: cuts(source, frame, tint, undefined, by) };
+    const one = held.get(by) ?? { cut: cuts(source, inside(by), tint, undefined, by) };
     held.set(by, one);
     return one;
   };
