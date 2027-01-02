@@ -25,7 +25,7 @@ declare global {
 }
 
 /** Each thing is drawn this many times in a frame: the work of the machine moves by more than one costs. */
-const MANY = 4;
+const MANY = 6;
 
 test("the map, one picture of its size and its pieces with no gwen, in turn", async ({ page }) => {
   test.setTimeout(600_000);
