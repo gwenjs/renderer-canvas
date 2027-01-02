@@ -5,10 +5,9 @@ import type { Browser, BrowserContextOptions } from "@playwright/test";
 export { expect } from "@playwright/test";
 
 /**
- * In WebKit, each page has a browser of its own. On the machines of the CI, the graphics card is a virtual one, and it
- * hangs in nearly each browser that opens a page after it closed another. At times macOS then refuses each drawing of
- * that browser until it ends: a plain canvas with no gwen stays empty too, and no event tells it. Three pages in one
- * browser: 1212 hangs and 15 red runs of 120. One page: 1 hang, and no red run of 120 (renderer-canvas#56).
+ * In WebKit, each page has a browser of its own. The graphics card of the CI is a virtual one, and it hangs. At times
+ * macOS then refuses each drawing of that browser until it ends: a plain canvas with no gwen stays empty too, and no
+ * event tells it. Three tests in one browser: 15 red of 120. One test: none of 120 (renderer-canvas#56). Hangs remain.
  */
 export const test = base.extend<object, { browser: Browser }>({
   browser: [

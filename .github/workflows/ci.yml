@@ -24,7 +24,7 @@ jobs:
     name: conformance
     uses: gwenjs/gwen/.github/workflows/plugin-conformance.yml@v1-alpha
 
-  # The pixels of a built game. One job for each browser: the longest one has its 15 minutes for itself.
+  # The pixels of a built game. One job for each browser, and two for WebKit, each with its 15 minutes for itself.
   # WebKit on macOS: it draws with the library of Safari there, and with another one on Linux.
   e2e:
     name: ${{ matrix.name }} (Playwright)
@@ -32,9 +32,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Chromium, browser: chromium, os: ubuntu-latest }
-          - { name: Firefox, browser: firefox, os: ubuntu-latest }
-          - { name: WebKit, browser: webkit, os: macos-latest }
+          - { id: chromium, name: "Chromium", browser: chromium, os: ubuntu-latest }
+          - { id: firefox, name: "Firefox", browser: firefox, os: ubuntu-latest }
+          # Two halves of some 5 minutes each. `tests/repo-shape.test.ts` checks that they are the whole list.
+          - { id: webkit-maps, name: "WebKit, maps", browser: webkit, os: macos-latest, files: "tests/e2e/backdrop tests/e2e/own-browser" }
+          - { id: webkit-pictures, name: "WebKit, pictures", browser: webkit, os: macos-latest, files: "tests/e2e/lost tests/e2e/repeat tests/e2e/svg" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
@@ -78,10 +80,13 @@ jobs:
           # The backdrop, drawing, HUD and clock suites need the CLI, and the last one a sprite. They are not in
           # package.json: each repository that installs this one from the throw-away registry would have to publish them
           # first.
-          # The backdrop and drawing suites run in each browser. The others and the bench run in Chromium.
-          suites=(--publish https://github.com/gwenjs/cli)
-          suites+=(--cmd "pnpm add -D @gwenjs/cli" --cmd "pnpm run test:drawing --project=${{ matrix.browser }}")
-          suites+=(--cmd "pnpm run test:backdrop --project=${{ matrix.browser }}")
+          # The backdrop and drawing suites run once in each browser. The others and the bench run in Chromium.
+          suites=()
+          if [ "${{ matrix.id }}" != webkit-pictures ]; then
+            suites+=(--publish https://github.com/gwenjs/cli --cmd "pnpm add -D @gwenjs/cli")
+            suites+=(--cmd "pnpm run test:drawing --project=${{ matrix.browser }}")
+            suites+=(--cmd "pnpm run test:backdrop --project=${{ matrix.browser }}")
+          fi
           if [ "${{ matrix.browser }}" = chromium ]; then
             suites+=(--publish https://github.com/gwenjs/sprite --publish https://github.com/gwenjs/renderer-html)
             suites+=(--cmd "pnpm add -D @gwenjs/sprite" --cmd "pnpm test:hud" --cmd "pnpm test:clock")
@@ -94,7 +99,7 @@ jobs:
             --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE" \
             --cmd "pnpm build" \
             --cmd "pnpm exec playwright install --with-deps ${{ matrix.browser }}" \
-            --cmd "pnpm run test:e2e --project=${{ matrix.browser }}" \
+            --cmd "pnpm run test:e2e --project=${{ matrix.browser }} ${{ matrix.files }}" \
             "${suites[@]}" 2> >(tee errors.log >&2)
       # When a page stops by itself, its browser still ends with the exit code 0: only the report of macOS says why.
       - name: Keep the crash reports of macOS
@@ -112,7 +117,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: e2e-results-${{ matrix.browser }}
+          name: e2e-results-${{ matrix.id }}
           path: |
             test-results
             crash
