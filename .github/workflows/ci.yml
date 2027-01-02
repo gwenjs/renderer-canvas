@@ -104,6 +104,8 @@ jobs:
           sleep 60
           mkdir crash
           cp "$RUNNER_TEMP/errors.log" crash
+          # When macOS refuses the drawings of a browser ("Ignored"), its canvases are empty: not a fault of the renderer.
+          log show --last 20m --style compact --predicate 'eventMessage CONTAINS "GPU hang" OR eventMessage CONTAINS "Execution of the command buffer"' > crash/card.log
           find ~/Library/Logs/DiagnosticReports -type f -newer "$RUNNER_TEMP/before-specs" -exec cp {} crash \;
           ls -l crash
       - name: Upload Playwright results
