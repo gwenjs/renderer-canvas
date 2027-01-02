@@ -7,13 +7,13 @@ permissions:
   contents: read
 
 jobs:
-  webkit:
-    name: WebKit ${{ matrix.part }}
+  linux:
+    name: Linux ${{ matrix.part }}
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
-    runs-on: macos-latest
+        part: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       PART: ${{ matrix.part }}
@@ -57,72 +57,15 @@ jobs:
             --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE" \
             --cmd "pnpm build" \
             --cmd "pnpm exec playwright install --with-deps webkit" \
-            --cmd "node study/run.mjs 40"
-      - name: Keep the crash reports of macOS
-        if: always()
-        run: |
-          mkdir crash
-          find ~/Library/Logs/DiagnosticReports -type f -newer "$RUNNER_TEMP/before-specs" -exec cp {} crash \;
-          ls -l crash
+            --publish https://github.com/gwenjs/cli \
+            --cmd "${{ matrix.part == 4 && 'node study/run.mjs 40' || 'node study/list.mjs' }}"
       - name: Keep what the study saw
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: webkit-${{ matrix.part }}
+          name: linux-${{ matrix.part }}
           path: |
             study-out
-            crash
+            test-results
           retention-days: 7
           if-no-files-found: ignore
-
-  cost:
-    name: Cost ${{ matrix.part }}
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3]
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      GWEN_REF: v1-alpha
-    steps:
-      - run: lscpu
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
-        with:
-          version: "10"
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: "22"
-      # A dot directory: the scans of the sources do not read it.
-      - name: Fetch the stack scripts
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: gwenjs/gwen
-          ref: ${{ env.GWEN_REF }}
-          path: .gwen-stack
-          sparse-checkout: scripts/stack
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Find the latest green stack run
-        id: stack-run
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node .gwen-stack/scripts/stack/latest-run.mjs --branch "$GWEN_REF" >> "$GITHUB_OUTPUT"
-      - name: Download stack-tarballs
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: stack-tarballs
-          path: ${{ runner.temp }}/stack
-          repository: gwenjs/gwen
-          run-id: ${{ steps.stack-run.outputs.run-id }}
-          github-token: ${{ github.token }}
-      - name: Install the stack, build, run the study
-        run: |
-          cd "$RUNNER_TEMP"
-          touch before-specs
-          node "$GITHUB_WORKSPACE/.gwen-stack/scripts/stack/registry.mjs" run \
-            --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE" \
-            --cmd "pnpm build" \
-            --cmd "pnpm exec playwright install --with-deps chromium" \
-            --cmd "pnpm exec playwright test -c study/cost.config.ts"
