@@ -61,20 +61,45 @@ describe("repository shape", () => {
     expect(ci).toContain("needs: [lint, conformance, e2e]");
   });
 
-  it("CI has one job for each browser of the specs, with WebKit alone on macOS", () => {
+  /** The jobs of the browser specs: the id, the browser, the machine, and the files when it plays a part. */
+  const jobs = () =>
+    Array.from(
+      readText(".github/workflows/ci.yml").matchAll(
+        /^ +- \{ id: ([\w-]+), name: ".+", browser: (\w+), os: (\S+?)(?:, files: "(.+)")? \}$/gm,
+      ),
+      ([, id = "", browser = "", os = "", files = ""]) => ({ id, browser, os, files }),
+    );
+
+  it("CI plays the specs in each browser, with WebKit alone on macOS, in two jobs", () => {
     const ci = readText(".github/workflows/ci.yml");
-    const jobs = [...ci.matchAll(/^ +- \{ name: (\w+), browser: (\w+), os: (\S+) \}$/gm)];
-    expect(jobs.map(([, ...job]) => job)).toEqual([
-      ["Chromium", "chromium", "ubuntu-latest"],
-      ["Firefox", "firefox", "ubuntu-latest"],
-      ["WebKit", "webkit", "macos-latest"],
+    expect(jobs().map(({ id, browser, os }) => [id, browser, os])).toEqual([
+      ["chromium", "chromium", "ubuntu-latest"],
+      ["firefox", "firefox", "ubuntu-latest"],
+      ["webkit-maps", "webkit", "macos-latest"],
+      ["webkit-pictures", "webkit", "macos-latest"],
     ]);
-    expect(jobs.map(([, , browser]) => browser)).toEqual(e2e.projects?.map(({ name }) => name));
-    for (const suite of ["e2e", "drawing", "backdrop"])
+    const browsers = new Set(jobs().map(({ browser }) => browser));
+    expect([...browsers]).toEqual(e2e.projects?.map(({ name }) => name));
+    expect(ci).toContain('pnpm run test:e2e --project=${{ matrix.browser }} ${{ matrix.files }}"');
+    for (const suite of ["drawing", "backdrop"])
       expect(ci).toContain(`pnpm run test:${suite} --project=\${{ matrix.browser }}`);
     // Two jobs cannot send their results under one name.
-    expect(ci).toContain("name: e2e-results-${{ matrix.browser }}\n");
+    expect(ci).toContain("name: e2e-results-${{ matrix.id }}\n");
   });
+
+  it("the two WebKit jobs play the whole list together, and no test twice", () => {
+    const list = (files: string): string[] => {
+      const config = ["-c", "tests/e2e/playwright.config.ts", "--project=webkit", "--list"];
+      const args = ["test", ...config, ...files.split(" ").filter(Boolean)];
+      const { stdout } = spawnSync("node_modules/.bin/playwright", args, { encoding: "utf8" });
+      return stdout.split("\n").filter((line) => line.includes("[webkit]"));
+    };
+    const parts = jobs().filter(({ browser }) => browser === "webkit");
+    expect(parts.length).toBe(2);
+    const whole = list("");
+    expect(whole.length).toBeGreaterThan(90);
+    expect(parts.flatMap(({ files }) => list(files)).sort()).toEqual(whole.sort());
+  }, 60_000);
 
   it("CI Status is green when each job is, and never when one failed, was cancelled, was skipped or is not there", () => {
     const ci = readText(".github/workflows/ci.yml");
