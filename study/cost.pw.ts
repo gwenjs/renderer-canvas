@@ -11,6 +11,12 @@ declare global {
 const PAIRS = 20;
 const TIME = 2000;
 
+interface Cost {
+  readonly all: number;
+  readonly kinds: Record<string, number>;
+  readonly pace: number;
+}
+
 test.use({
   baseURL: "http://127.0.0.1:4198",
   viewport: { width: 1920, height: 1080 },
@@ -21,8 +27,6 @@ test("the cost of the map, pair by pair", async ({ page }) => {
   test.setTimeout(600_000);
   await start(page);
   const map = { maps: [{ ...BLOCK, grid: block(100, 40), at: [-800, -320] as const }] };
-  // Half of its columns, so half of its pixels.
-  const half = { maps: [{ ...BLOCK, grid: block(50, 40), at: [-400, -320] as const }] };
   // The picture and the code are warm before the first pair.
   await call(page, "remove", await call(page, "add", map));
   await page.evaluate(() => {
@@ -54,7 +58,7 @@ test("the cost of the map, pair by pair", async ({ page }) => {
     return { frame, at: performance.now(), processInfo };
   };
   /** Milliseconds of work for one frame, by kind of process. */
-  const cost = async () => {
+  const cost = async (): Promise<Cost> => {
     await call(page, "drawn");
     await page.waitForTimeout(500);
     const from = await read();
@@ -72,15 +76,14 @@ test("the cost of the map, pair by pair", async ({ page }) => {
   for (let pair = 0; pair < PAIRS; pair += 1) {
     const empty = await cost();
     const id = await call(page, "add", map);
-    const full = await cost();
+    const drawn: Cost[] = [];
+    for (const times of [1, 2, 3, 4]) {
+      await page.evaluate((many) => void Object.assign(window, { studyTimes: many }), times);
+      drawn.push(await cost());
+    }
+    await page.evaluate(() => void Object.assign(window, { studyTimes: 1 }));
     await call(page, "remove", id);
-    const halved = await call(page, "add", half);
-    const halfMap = await cost();
-    await call(page, "remove", halved);
-    await page.evaluate(() => void (window.studyRaw = true));
-    const raw = await cost();
-    await page.evaluate(() => void (window.studyRaw = false));
-    process.stdout.write(`STUDY_PAIR ${JSON.stringify({ pair, empty, full, halfMap, raw })}\n`);
+    process.stdout.write(`STUDY_TIMES ${JSON.stringify({ pair, empty, drawn })}\n`);
   }
   expect(true).toBe(true);
 });

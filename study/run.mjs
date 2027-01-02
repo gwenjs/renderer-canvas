@@ -25,7 +25,16 @@ const macos = (from, predicate, ...more) => {
 
 const play = (config, n) => {
   const from = new Date();
-  const args = ["test", "-c", config, "--project=webkit", "backdrop-entry", "backdrop-turn", "-g", NAMES];
+  const args = [
+    "test",
+    "-c",
+    config,
+    "--project=webkit",
+    "backdrop-entry",
+    "backdrop-turn",
+    "-g",
+    NAMES,
+  ];
   args.push("--output", `${out}/results-${n}`);
   if (way === WAYS[1]) args.push("--trace", "off");
   const run = spawnSync("node_modules/.bin/playwright", args, {
@@ -49,11 +58,16 @@ const play = (config, n) => {
     writeFileSync(`${out}/macos-${n}.log`, macos(from, all, "--info"));
   }
   // Also of the green ones: does the graphics card stop there too?
-  const card = macos(from, 'eventMessage CONTAINS "GPU hang" OR eventMessage CONTAINS "Execution of the command buffer"').split("\n");
+  const card = macos(
+    from,
+    'eventMessage CONTAINS "GPU hang" OR eventMessage CONTAINS "Execution of the command buffer"',
+  ).split("\n");
   const opened = /"opened":"([^"]+)"/.exec(run.stdout)?.[1];
   const zero = opened ? new Date(opened) : from;
   const of = (word) =>
-    card.filter((one) => one.includes(word)).map((one) => new Date(one.slice(0, 23).replace(" ", "T")) - zero);
+    card
+      .filter((one) => one.includes(word))
+      .map((one) => new Date(one.slice(0, 23).replace(" ", "T")) - zero);
   const [hangs, caused, ignored] = [of("GPU hang:"), of("Caused GPU"), of("Ignored (")];
   console.log(
     `STUDY card ${n}: ${red ? "RED" : "green"}, hangs ${hangs.length} [${hangs[0]} to ${hangs.at(-1)}], caused ${caused}, ignored ${ignored.length} [${ignored[0]} to ${ignored.at(-1)}], ms after the last page opened, ${zero - from} ms after the start`,
