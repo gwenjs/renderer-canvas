@@ -4,7 +4,7 @@ import type { TileGrid, TilesLook } from "@gwenjs/schema";
 import type { BackdropLab, Drawn } from "../../fixtures/app-backdrop/src/plugins/lab.js";
 import { png } from "../support/png.js";
 import type { Pixel } from "../support/png.js";
-import { watch } from "./backdrop-state.js";
+import { tell, watch } from "./backdrop-state.js";
 
 export const SIDE = 16;
 /** The tiles 1 to 8 of `plain.png`, 4 on a row: each has one colour. */
@@ -161,6 +161,7 @@ export async function sweep(page: Page, half: boolean, turn = 0): Promise<string
           }
           return [bad, data.length / 4] as const;
         }, half);
+      if (wrong > 0 && seen.length === 0) await tell(page, true);
       if (wrong > 0) seen.push(`zoom ${zoom}, camera + ${fraction}: ${wrong} of ${total}`);
     }
   }
