@@ -5,7 +5,7 @@ import bench from "../tests/bench/playwright.config.js";
 export default defineConfig({
   ...bench,
   testDir: "..",
-  testMatch: ["study/cost.pw.ts", "tests/bench/backdrop.pw.ts"],
+  testMatch: "study/ratio.pw.ts",
   webServer: [bench.webServer ?? []]
     .flat()
     .filter(({ command }) => command?.includes("app-backdrop")),
