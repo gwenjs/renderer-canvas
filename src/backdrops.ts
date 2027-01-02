@@ -57,8 +57,7 @@ export function createBackdrops(engine: GwenEngine): Backdrops {
         if (camera) [view.x, view.y, , , , view.angle, view.zoom] = readCameraPose(engine, camera);
       }
       context.setTransform(1, 0, 0, 1, x, y);
-      const times = Number(Reflect.get(globalThis, "studyTimes") ?? 1);
-      for (let time = 0; time < times; time += 1) painter.draw(context, view, side);
+      painter.draw(context, view, side);
     },
     end() {
       [...behind, ...before].forEach((layer) => layer.end());
