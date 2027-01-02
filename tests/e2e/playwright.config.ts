@@ -24,7 +24,7 @@ export default defineConfig({
     { name: "firefox", testMatch: ELSEWHERE, use: { browserName: "firefox" } },
     {
       name: "webkit",
-      testMatch: [...ELSEWHERE, "**/lost.pw.ts"],
+      testMatch: [...ELSEWHERE, "**/lost.pw.ts", "**/own-browser.pw.ts"],
       use: { browserName: "webkit" },
     },
   ],

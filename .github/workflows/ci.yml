@@ -7,18 +7,18 @@ permissions:
   contents: read
 
 jobs:
-  cost:
-    name: Cost ${{ matrix.part }}
+  webkit:
+    name: WebKit ${{ matrix.part }}
     strategy:
       fail-fast: false
       matrix:
         part: [1, 2, 3, 4, 5, 6]
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: macos-latest
+    timeout-minutes: 30
     env:
+      ONE_FOR_ALL: ${{ matrix.part > 3 && '1' || '' }}
       GWEN_REF: v1-alpha
     steps:
-      - run: lscpu
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
         with:
@@ -56,5 +56,23 @@ jobs:
           node "$GITHUB_WORKSPACE/.gwen-stack/scripts/stack/registry.mjs" run \
             --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE" \
             --cmd "pnpm build" \
-            --cmd "pnpm exec playwright install --with-deps chromium" \
-            --cmd "pnpm exec playwright test -c study/cost.config.ts"
+            --cmd "pnpm exec playwright install --with-deps webkit" \
+            --publish https://github.com/gwenjs/cli \
+            --cmd "node study/list.mjs"
+      - name: Keep the crash reports of macOS
+        if: always()
+        run: |
+          mkdir crash
+          find ~/Library/Logs/DiagnosticReports -type f -newer "$RUNNER_TEMP/before-specs" -exec cp {} crash \;
+          ls -l crash
+      - name: Keep what the study saw
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: webkit-${{ matrix.part }}
+          path: |
+            test-results
+            study-out
+            crash
+          retention-days: 7
+          if-no-files-found: ignore

@@ -1,5 +1,5 @@
 /** A camera that turns, and the pictures of `useScenery`, in a built game. */
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/browsers.js";
 import {
   BLOCK,
   COLOURS,

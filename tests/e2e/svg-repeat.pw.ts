@@ -3,7 +3,7 @@
  * of it. It is as sharp as the file drawn alone, whatever the density, the zoom and its size (renderer-canvas#44), and
  * nothing shows of what is beside a part (renderer-canvas#47).
  */
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/browsers.js";
 import type { Browser, Page } from "@playwright/test";
 import type { ImageLook } from "@gwenjs/schema";
 import { BACK, add, call } from "./board.js";
