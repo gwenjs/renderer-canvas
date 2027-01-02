@@ -17,6 +17,7 @@
       }
       return context;
     }
+    if (window.studyNoWebgl) return null;
     const who = this === witness ? "mine" : "gwen";
     for (const name of names)
       this.addEventListener(name, (event) =>

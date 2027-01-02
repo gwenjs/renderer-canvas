@@ -2,6 +2,12 @@
 import { expect, test } from "@playwright/test";
 import { BLOCK, block, call, start } from "../tests/e2e/backdrop-game.js";
 
+declare global {
+  interface Window {
+    studyRaw?: boolean;
+  }
+}
+
 const PAIRS = 20;
 const TIME = 2000;
 
@@ -15,13 +21,27 @@ test("the cost of the map, pair by pair", async ({ page }) => {
   test.setTimeout(600_000);
   await start(page);
   const map = { maps: [{ ...BLOCK, grid: block(100, 40), at: [-800, -320] as const }] };
+  // Half of its columns, so half of its pixels.
+  const half = { maps: [{ ...BLOCK, grid: block(50, 40), at: [-400, -320] as const }] };
   // The picture and the code are warm before the first pair.
   await call(page, "remove", await call(page, "add", map));
   await page.evaluate(() => {
     window.frameStarts = [];
+    const context = document.querySelector("canvas")?.getContext("2d");
+    const picture = new OffscreenCanvas(1600, 640);
+    const paint = picture.getContext("2d");
+    if (paint) paint.fillStyle = "red";
+    paint?.fillRect(0, 0, 1600, 640);
     const step = (now: number): void => {
       const frame = window.frameStarts.push(now);
-      window.backdropLab?.look?.([(frame * 1.3) % 200, 3.3, 1]);
+      const x = (frame * 1.3) % 200;
+      window.backdropLab?.look?.([x, 3.3, 1]);
+      if (window.studyRaw && context) {
+        // The same pixels as the map, in one call and with no gwen.
+        context.setTransform(1, 0, 0, 1, 160 - x, 216.7);
+        context.imageSmoothingEnabled = false;
+        context.drawImage(picture, 0, 0);
+      }
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -54,7 +74,13 @@ test("the cost of the map, pair by pair", async ({ page }) => {
     const id = await call(page, "add", map);
     const full = await cost();
     await call(page, "remove", id);
-    process.stdout.write(`STUDY_PAIR ${JSON.stringify({ pair, empty, full })}\n`);
+    const halved = await call(page, "add", half);
+    const halfMap = await cost();
+    await call(page, "remove", halved);
+    await page.evaluate(() => void (window.studyRaw = true));
+    const raw = await cost();
+    await page.evaluate(() => void (window.studyRaw = false));
+    process.stdout.write(`STUDY_PAIR ${JSON.stringify({ pair, empty, full, halfMap, raw })}\n`);
   }
   expect(true).toBe(true);
 });

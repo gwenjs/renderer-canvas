@@ -6,6 +6,7 @@ const script = path.resolve(import.meta.dirname, "../../study/page.js");
 
 /** Looks at the page from its start. */
 export async function watch(page: Page): Promise<void> {
+  if (process.env.NO_WEBGL) await page.addInitScript("window.studyNoWebgl = true");
   await page.addInitScript({ path: script });
 }
 

@@ -1,69 +1,63 @@
 // node study/run.mjs <browsers>: that many new WebKits. Each plays the three tests that a browser of the CI plays first.
 // The first one is started by the suite itself, as on the CI: the machine has played nothing before.
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync, appendFileSync } from "node:fs";
 
 const count = Number(process.argv[2]);
 const out = "study-out";
 mkdirSync(out, { recursive: true });
-const NAMES = "cover its drawn tiles|draws no backdrop has nothing|turned by 0.02";
+// What the browser of the CI does, or the same with one thing less: three machines for each.
+const WAYS = ["as on the CI", "no trace", "the last test alone", "no WebGL"];
+const way = WAYS[Math.floor((Number(process.env.PART ?? 1) - 1) / 3)];
+console.log(`STUDY way: ${way}`);
+const NAMES =
+  way === WAYS[2]
+    ? "turned by 0.02"
+    : "cover its drawn tiles|draws no backdrop has nothing|turned by 0.02";
+
+/** What macOS wrote since a moment, in its own time. */
+const macos = (from, predicate, ...more) => {
+  const local = new Date(from.getTime() - from.getTimezoneOffset() * 60_000).toISOString();
+  const start = local.slice(0, 19).replace("T", " ");
+  const args = ["show", "--start", start, "--style", "compact", ...more, "--predicate", predicate];
+  return spawnSync("log", args, { encoding: "utf8", maxBuffer: 1 << 28 }).stdout;
+};
+
 const play = (config, n) => {
   const from = new Date();
-  const run = spawnSync(
-    "node_modules/.bin/playwright",
-    [
-      "test",
-      "-c",
-      config,
-      "--project=webkit",
-      "backdrop-entry",
-      "backdrop-turn",
-      "-g",
-      NAMES,
-      "--output",
-      `${out}/results-${n}`,
-    ],
-    {
-      encoding: "utf8",
-      maxBuffer: 1 << 28,
-      env: { ...process.env, DEBUG: "pw:browser" },
-      timeout: 240_000,
-      killSignal: "SIGTERM",
-    },
-  );
-  const text = `${run.stdout}\n${run.stderr}`;
+  const args = ["test", "-c", config, "--project=webkit", "backdrop-entry", "backdrop-turn", "-g", NAMES];
+  args.push("--output", `${out}/results-${n}`);
+  if (way === WAYS[1]) args.push("--trace", "off");
+  const run = spawnSync("node_modules/.bin/playwright", args, {
+    encoding: "utf8",
+    maxBuffer: 1 << 28,
+    env: { ...process.env, DEBUG: "pw:browser", NO_WEBGL: way === WAYS[3] ? "1" : "" },
+    timeout: 240_000,
+    killSignal: "SIGTERM",
+  });
   const red = run.status !== 0;
   const times = [...run.stdout.matchAll(/\((\d[\d.]*m?s)\)/g)].map(([, time]) => time).join(" ");
   const line = `STUDY browser ${n}: ${red ? "RED" : "green"} (${run.status}) in ${Math.round((Date.now() - from) / 1000)} s, tests ${times}`;
   console.log(line);
-  for (const [state] of run.stdout.matchAll(/STUDY_STATE .*/g))
-    console.log(red ? state : state.slice(0, 700));
-  appendFileSync(
-    `${out}/browsers.log`,
-    `==== ${line}\n${red ? text : (run.stdout.match(/STUDY_STATE .*/g) ?? []).join("\n")}\n`,
-  );
-  if (red && process.platform === "darwin") {
-    const seconds = Math.ceil((Date.now() - from) / 1000) + 2;
-    const log = spawnSync(
-      "log",
-      [
-        "show",
-        "--last",
-        `${seconds}s`,
-        "--style",
-        "compact",
-        "--info",
-        "--predicate",
-        'process CONTAINS "WebKit" OR process CONTAINS "Playwright" OR eventMessage CONTAINS "WebKit.GPU" OR (process == "kernel" AND (eventMessage CONTAINS "memorystatus" OR eventMessage CONTAINS "AGX" OR eventMessage CONTAINS "GPU"))',
-      ],
-      { encoding: "utf8", maxBuffer: 1 << 28 },
-    );
-    writeFileSync(`${out}/macos-${n}.log`, `${log.stdout}\n${log.stderr}`);
-    writeFileSync(
-      `${out}/processes-${n}.txt`,
-      execFileSync("ps", ["-axo", "pid,lstart,%cpu,rss,command"]),
-    );
+  const states = run.stdout.match(/STUDY_STATE .*/g) ?? [];
+  if (red) console.log(states.join("\n"));
+  const text = red ? `${run.stdout}\n${run.stderr}` : states.join("\n");
+  appendFileSync(`${out}/browsers.log`, `==== ${line}\n${text}\n`);
+  if (process.platform !== "darwin") return red;
+  if (red) {
+    const all = 'process CONTAINS "WebKit" OR process CONTAINS "Playwright" OR process == "kernel"';
+    writeFileSync(`${out}/macos-${n}.log`, macos(from, all, "--info"));
   }
+  // Also of the green ones: does the graphics card stop there too?
+  const card = macos(from, 'eventMessage CONTAINS "GPU hang" OR eventMessage CONTAINS "Execution of the command buffer"').split("\n");
+  const opened = /"opened":"([^"]+)"/.exec(run.stdout)?.[1];
+  const zero = opened ? new Date(opened) : from;
+  const of = (word) =>
+    card.filter((one) => one.includes(word)).map((one) => new Date(one.slice(0, 23).replace(" ", "T")) - zero);
+  const [hangs, caused, ignored] = [of("GPU hang:"), of("Caused GPU"), of("Ignored (")];
+  console.log(
+    `STUDY card ${n}: ${red ? "RED" : "green"}, hangs ${hangs.length} [${hangs[0]} to ${hangs.at(-1)}], caused ${caused}, ignored ${ignored.length} [${ignored[0]} to ${ignored.at(-1)}], ms after the last page opened, ${zero - from} ms after the start`,
+  );
   return red;
 };
 

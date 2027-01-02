@@ -14,8 +14,9 @@ jobs:
       matrix:
         part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     runs-on: macos-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
+      PART: ${{ matrix.part }}
       GWEN_REF: v1-alpha
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -56,7 +57,7 @@ jobs:
             --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE" \
             --cmd "pnpm build" \
             --cmd "pnpm exec playwright install --with-deps webkit" \
-            --cmd "node study/run.mjs 20"
+            --cmd "node study/run.mjs 40"
       - name: Keep the crash reports of macOS
         if: always()
         run: |
