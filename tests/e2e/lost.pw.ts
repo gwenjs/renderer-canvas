@@ -3,7 +3,7 @@
  * loss. WebKit has no command for it: the canvas that the renderer listens to loses its context and gets it back, and
  * the canvases that it keeps are emptied, as a real loss does. Firefox has no graphics process to stop on each machine.
  */
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/browsers.js";
 import type { Page } from "@playwright/test";
 import type { ImageLook } from "@gwenjs/schema";
 import { png } from "../support/png.js";

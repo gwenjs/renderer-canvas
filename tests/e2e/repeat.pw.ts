@@ -2,7 +2,7 @@
  * A hard picture that repeats, drawn by `useImage` in a built game: each pixel of the screen is one pixel of the
  * file. Safari smooths a pattern that it enlarges, whatever `imageSmoothingEnabled` says (renderer-canvas#35).
  */
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/browsers.js";
 import type { Browser, Page } from "@playwright/test";
 import type { ImageLook } from "@gwenjs/schema";
 import { BACK, add, call } from "./board.js";
