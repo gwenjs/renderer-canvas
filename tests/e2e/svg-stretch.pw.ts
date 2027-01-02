@@ -2,7 +2,7 @@
  * An SVG file drawn by `useImage` at another ratio than its own, in a built game: it fills its box, as the PNG of the
  * same picture does. Firefox keeps its ratio when it draws the file itself (gwenjs/gwen#2421).
  */
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/browsers.js";
 import type { Page } from "@playwright/test";
 import type { ImageLook } from "@gwenjs/schema";
 import { add, call } from "./board.js";

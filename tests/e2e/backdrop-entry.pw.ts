@@ -1,5 +1,5 @@
 /** What `#gwen/backdrop` brings to a built game: a level for the physics too, and nothing when it is not used. */
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/browsers.js";
 import type { Page } from "@playwright/test";
 import { FILES } from "./backdrop-game.js";
 

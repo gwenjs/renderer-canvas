@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/browsers.js";
 import { checkDrawing, DRAWING_VIEWPORT } from "@gwenjs/plugin-conformance/drawing";
 
 for (const density of [1, 2]) {

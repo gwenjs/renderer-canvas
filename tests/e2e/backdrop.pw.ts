@@ -1,5 +1,5 @@
 /** The maps of `useTiles`, in a built game: the pixels of the canvas are those of the data. */
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/browsers.js";
 import type { Page } from "@playwright/test";
 import type { TilesLook } from "@gwenjs/schema";
 import type { Count } from "./backdrop-game.js";
